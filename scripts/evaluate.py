@@ -1,0 +1,218 @@
+"""One command that reproduces every number in the report (C10).
+
+python scripts/evaluate.py --task all            # A1..A6 + ablations -> outputs/results.json
+python scripts/evaluate.py --task tune           # choose open-set threshold on VALIDATION only
+python scripts/evaluate.py --task a3 --methods sift orb resnet50 dinov2 clip
+"""
+import argparse
+import json
+import sys
+import time
+import zlib
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from plano import data, splits  # noqa: E402
+from plano.config import load_config, seed_everything  # noqa: E402
+from plano.inject import inject, score_injection  # noqa: E402
+from plano.metrics import average_precision, latency, recall_at_iou  # noqa: E402
+from plano.pipeline import LOCAL, Recogniser, ShelfPipeline, crop, read_bgr  # noqa: E402
+from plano.retrieval.index import tune_threshold  # noqa: E402
+from plano.shelf import UNKNOWN, check_compliance  # noqa: E402
+
+
+class Ctx:
+    def __init__(self, cfg):
+        self.cfg, P = cfg, cfg["paths"]
+        sp = Path(P["splits"])
+        self.val = splits.read_split(sp / "gp180_val.txt")
+        self.test = splits.read_split(sp / "gp180_test.txt")
+        self.known = set(splits.read_split(sp / "gallery_known.txt"))
+        self.unknown = set(splits.read_split(sp / "gallery_unknown.txt"))
+        self.gallery = data.list_gallery(P["grozi"])
+        self.ann = lambda n: data.read_gp180_annotation(Path(P["gp180_ann"]) / f"{n}.csv", P["grozi"])
+        self.plano = lambda n: data.read_tonioni_planogram(Path(P["gp180_plano"]) / f"{n}.json")
+        self._det = None
+
+    @property
+    def detector(self):
+        if self._det is None:
+            from plano.detect import Detector
+            self._det = Detector(self.cfg["paths"]["detector_weights"], self.cfg["detector"])
+        return self._det
+
+    def gt_crops(self, names, limit=None):
+        crops, labels = [], []
+        for n in names:
+            a = self.ann(n)
+            img = read_bgr(a.image_path)
+            for b, l in zip(a.boxes, a.labels):
+                if l in self.gallery:
+                    crops.append(crop(img, b)); labels.append(l)
+        return (crops[:limit], labels[:limit]) if limit else (crops, labels)
+
+
+def recogniser(ctx, method, products, aug=None, rerank=None):
+    cfg = json.loads(json.dumps(ctx.cfg))
+    if aug is not None: cfg["retrieval"]["augment_gallery"] = aug
+    if rerank is not None: cfg["retrieval"]["rerank"]["enabled"] = rerank
+    cfg["openset"]["threshold"] = None
+    tag = f"{method}_aug{int(cfg['retrieval']['augment_gallery'])}_rr{int(cfg['retrieval']['rerank']['enabled'])}_{products}"
+    rec = Recogniser(cfg, method, index_dir=f"artifacts/eval_index/{tag}")
+    try:
+        rec.load()
+    except (FileNotFoundError, OSError):
+        keep = ctx.known if products == "known" else set(ctx.gallery)
+        rec.build({k: v for k, v in ctx.gallery.items() if k in keep}); rec.save()
+    rec.threshold = None
+    return rec
+
+
+def topk_acc(res, labels):
+    t1 = np.mean([bool(r) and r[0][0] == l for r, l in zip(res, labels)])
+    t5 = np.mean([l in [x for x, _ in r[:5]] for r, l in zip(res, labels)])
+    return 100 * t1, 100 * t5
+
+
+# --------------------------------------------------------------------------- tasks
+def a1(ctx):
+    sku = data.read_sku110k_csv(Path(ctx.cfg["paths"]["sku110k"]) / "annotations/annotations_test.csv")
+    names = splits.read_split(Path(ctx.cfg["paths"]["splits"]) / "sku110k_test.txt")
+    per = []
+    for n in names:
+        b, s = ctx.detector(read_bgr(Path(ctx.cfg["paths"]["sku110k"]) / "images" / n))
+        per.append((sku[n]["boxes"], b, s))
+    ap = average_precision(per, 0.5)
+    return {"A1_mAP50": ap, "n_images": len(names), "pass": ap >= 0.80}
+
+
+def a2(ctx):
+    hit = tot = 0
+    for n in ctx.test:
+        a = ctx.ann(n)
+        b, _ = ctx.detector(read_bgr(a.image_path))
+        h, t = recall_at_iou(a.boxes, b, 0.5); hit += h; tot += t
+    r = 100 * hit / max(tot, 1)
+    return {"A2_recall50_pct": r, "gt_boxes": tot, "pass": r >= 85}
+
+
+def a3(ctx, methods):
+    crops, labels = ctx.gt_crops(ctx.test)
+    out = {}
+    for m in methods:
+        rec = recogniser(ctx, m, "all")
+        t0 = time.perf_counter(); res = rec.topk(crops); dt = (time.perf_counter() - t0) / max(len(crops), 1)
+        t1, t5 = topk_acc(res, labels)
+        out[m] = {"top1": t1, "top5": t5, "latency_ms_per_crop": 1000 * dt, "index_MB": rec.memory_bytes() / 1e6}
+    best = max(out, key=lambda m: out[m]["top1"])
+    return {"A3": out, "best": best, "n_crops": len(crops),
+            "pass": out[best]["top1"] >= 65 and out[best]["top5"] >= 85}
+
+
+def openset_scores(ctx, rec, names):
+    crops, labels = ctx.gt_crops(names)
+    res = rec.topk(crops)
+    k = np.array([l in ctx.known for l in labels])
+    s = np.array([r[0][1] if r else -1 for r in res])
+    correct = np.array([bool(r) and r[0][0] == l for r, l in zip(res, labels)])
+    return s[k], correct[k], s[~k]
+
+
+def tune(ctx, method):
+    rec = recogniser(ctx, method, "known")
+    ks, kc, us = openset_scores(ctx, rec, ctx.val)
+    best = tune_threshold(ks, kc, us, ctx.cfg["openset"]["target_known_drop_pp"])
+    f = Path(ctx.cfg["paths"]["thresholds"]); f.parent.mkdir(parents=True, exist_ok=True)
+    d = json.loads(f.read_text()) if f.exists() else {}
+    d[method] = best["threshold"]; f.write_text(json.dumps(d, indent=2))
+    return {"tuned_on": "gp180_val", "method": method, **best}
+
+
+def a4(ctx, method):
+    thr = json.loads(Path(ctx.cfg["paths"]["thresholds"]).read_text())[method]
+    rec = recogniser(ctx, method, "known")
+    ks, kc, us = openset_scores(ctx, rec, ctx.test)
+    base = 100 * kc.mean(); after = 100 * (kc & (ks >= thr)).mean(); rej = 100 * (us < thr).mean()
+    return {"threshold": thr, "unknown_rejected_pct": rej, "known_top1_before": base, "known_top1_after": after,
+            "drop_pp": base - after, "n_unknown_crops": int(len(us)), "pass": rej >= 70 and base - after <= 5}
+
+
+def a5(ctx, method, use_detector=False):
+    rec = recogniser(ctx, method, "all")
+    rec.threshold = json.loads(Path(ctx.cfg["paths"]["thresholds"]).read_text()).get(method)
+    I = ctx.cfg["inject"]; rng = np.random.default_rng(ctx.cfg["seed"])
+    agg = {"violations": 0, "detected": 0, "unchanged": 0, "false_alarms": 0}
+    for n in ctx.test:
+        a, p = ctx.ann(n), ctx.plano(n)
+        img = read_bgr(a.image_path)
+        boxes = ctx.detector(img)[0] if use_detector else a.boxes
+        labels, _ = rec.recognise([crop(img, b) for b in boxes])
+        for v in range(I["n_variants"]):
+            inj = inject(p, float(rng.uniform(I["rate_min"], I["rate_max"])), seed=zlib.crc32(f"{n}:{v}".encode()),
+                         catalogue=sorted(ctx.gallery), ops=I["ops"])
+            sc = score_injection(inj, check_compliance(inj.planogram, boxes, labels, ctx.cfg["shelf"]))
+            for k in agg: agg[k] += sc[k]
+    dr = 100 * agg["detected"] / max(agg["violations"], 1); fa = 100 * agg["false_alarms"] / max(agg["unchanged"], 1)
+    return {**agg, "detection_pct": dr, "false_alarm_pct": fa, "boxes": "detector" if use_detector else "gt",
+            "pass": dr >= 80 and fa <= 10}
+
+
+def a6(ctx, method, device_note):
+    pipe = ShelfPipeline(ctx.cfg, ctx.detector, recogniser(ctx, method, "all"))
+    items = [(read_bgr(ctx.ann(n).image_path), ctx.plano(n)) for n in ctx.test[:20]]
+    sync = None
+    try:
+        import torch
+        if torch.cuda.is_available(): sync = torch.cuda.synchronize
+    except ImportError:
+        pass
+    lat = latency(lambda x: pipe(*x), items, warmup=5, runs=100, sync=sync)
+    some = sorted(ctx.unknown)[:5]
+    t = [pipe.rec.add_sku(s, ctx.gallery[s]) for s in some]
+    return {"hardware": device_note, "shelf_latency": lat, "add_sku_s_max": max(t),
+            "pass": lat["mean_s"] <= 5 and max(t) <= 30}
+
+
+def ablations(ctx, method):
+    """C6: gallery augmentation on/off, geometric re-ranking on/off (recognition, GT crops, test)."""
+    crops, labels = ctx.gt_crops(ctx.test)
+    rows = []
+    for aug in (True, False):
+        for rr in (True, False):
+            rec = recogniser(ctx, method, "all", aug=aug, rerank=rr)
+            t1, t5 = topk_acc(rec.topk(crops), labels)
+            rows.append({"augment": aug, "rerank": rr, "top1": t1, "top5": t5})
+    return rows
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default="configs/default.yaml")
+    ap.add_argument("--task", default="all", choices=["all", "a1", "a2", "a3", "tune", "a4", "a5", "a6", "ablations"])
+    ap.add_argument("--methods", nargs="+", default=["sift", "orb", "resnet50", "dinov2", "clip"])
+    ap.add_argument("--hardware", default="Colab T4")
+    a = ap.parse_args()
+    cfg = load_config(a.config); seed_everything(cfg["seed"])
+    ctx = Ctx(cfg)
+    out_f = Path(cfg["paths"]["outputs"]) / "results.json"; out_f.parent.mkdir(parents=True, exist_ok=True)
+    R = json.loads(out_f.read_text()) if out_f.exists() else {}
+    m = cfg["retrieval"]["method"]
+    todo = ["a1", "a2", "a3", "tune", "a4", "a5", "a6", "ablations"] if a.task == "all" else [a.task]
+    for t in todo:
+        print(f"== {t}")
+        if t == "a1": R[t] = a1(ctx)
+        elif t == "a2": R[t] = a2(ctx)
+        elif t == "a3": R[t] = a3(ctx, a.methods)
+        elif t == "tune": R[t] = tune(ctx, m)
+        elif t == "a4": R[t] = a4(ctx, m)
+        elif t == "a5": R[t] = {"gt_boxes": a5(ctx, m, False), "detector": a5(ctx, m, True)}
+        elif t == "a6": R[f"a6_{a.hardware}"] = R[t] = a6(ctx, m, a.hardware)
+        elif t == "ablations": R[t] = ablations(ctx, m)
+        print(json.dumps(R[t], indent=2, default=float))
+        out_f.write_text(json.dumps(R, indent=2, default=float))
+
+
+if __name__ == "__main__":
+    main()
