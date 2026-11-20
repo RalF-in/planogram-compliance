@@ -51,3 +51,10 @@ def test_kaggle_config_differs_only_in_paths():
     assert set(d["paths"]) == set(k["paths"])
     d.pop("paths"); k.pop("paths")
     assert d == k
+
+
+def test_crop_subset_is_seeded_and_shared():
+    import evaluate
+    a = evaluate.crop_subset(656, 60, 437)
+    assert a == evaluate.crop_subset(656, 60, 437) and len(set(a)) == 60 and a == sorted(a)
+    assert evaluate.crop_subset(10, None, 437) == list(range(10))

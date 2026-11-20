@@ -98,17 +98,33 @@ def a2(ctx):
     return {"A2_recall50_pct": r, "gt_boxes": tot, "pass": r >= 85}
 
 
-def a3(ctx, methods):
+def crop_subset(n_total, max_crops, seed):
+    """Seeded subset of crop indices, identical for every method (runtime guard for SIFT/ORB)."""
+    if not max_crops or max_crops >= n_total:
+        return list(range(n_total))
+    return sorted(np.random.default_rng(seed).choice(n_total, max_crops, replace=False).tolist())
+
+
+def a3(ctx, methods, max_crops=None):
     crops, labels = ctx.gt_crops(ctx.test)
-    out = {}
+    idx = crop_subset(len(crops), max_crops, ctx.cfg["seed"])
+    out, full = {}, {}
     for m in methods:
         rec = recogniser(ctx, m, "all")
-        t0 = time.perf_counter(); res = rec.topk(crops); dt = (time.perf_counter() - t0) / max(len(crops), 1)
-        t1, t5 = topk_acc(res, labels)
+        c, l = [crops[i] for i in idx], [labels[i] for i in idx]
+        t0 = time.perf_counter(); res = rec.topk(c); dt = (time.perf_counter() - t0) / max(len(c), 1)
+        t1, t5 = topk_acc(res, l)
         out[m] = {"top1": t1, "top5": t5, "latency_ms_per_crop": 1000 * dt, "index_MB": rec.memory_bytes() / 1e6}
+        if len(idx) < len(crops) and m not in LOCAL:   # embeddings are cheap: also report all test crops
+            t1f, t5f = topk_acc(rec.topk(crops), labels)
+            full[m] = {"top1": t1f, "top5": t5f}
     best = max(out, key=lambda m: out[m]["top1"])
-    return {"A3": out, "best": best, "n_crops": len(crops),
-            "pass": out[best]["top1"] >= 65 and out[best]["top5"] >= 85}
+    r = {"A3": out, "best": best, "n_crops": len(idx), "n_test_crops": len(crops),
+         "max_crops": max_crops, "subset_seed": ctx.cfg["seed"],
+         "pass": out[best]["top1"] >= 65 and out[best]["top5"] >= 85}
+    if full:
+        r["A3_all_test_crops_embedding_methods"] = full
+    return r
 
 
 def openset_scores(ctx, rec, names):
@@ -202,6 +218,8 @@ def main():
     ap.add_argument("--methods", nargs="+", default=["sift", "orb", "resnet50", "dinov2", "clip"])
     ap.add_argument("--hardware", default="Colab T4")
     ap.add_argument("--gt-only", action="store_true", help="a5: ground-truth boxes only (no detector)")
+    ap.add_argument("--max-crops", type=int, default=None,
+                    help="a3: seeded subset of N test crops, the same subset for ALL methods (SIFT/ORB runtime)")
     a = ap.parse_args()
     cfg = load_config(a.config); seed_everything(cfg["seed"])
     ctx = Ctx(cfg)
@@ -213,7 +231,7 @@ def main():
         print(f"== {t}")
         if t == "a1": R[t] = a1(ctx)
         elif t == "a2": R[t] = a2(ctx)
-        elif t == "a3": R[t] = a3(ctx, a.methods)
+        elif t == "a3": R[t] = a3(ctx, a.methods, a.max_crops)
         elif t == "tune": R[t] = tune(ctx, m)
         elif t == "a4": R[t] = a4(ctx, m)
         elif t == "a5": R[t] = {**R.get(t, {}), **a5_variants(ctx, m, a.gt_only)}
