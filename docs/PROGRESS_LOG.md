@@ -87,6 +87,8 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
   *A5-detector / C7 from v2 used the duplicate gallery → superseded; recomputed locally with v2's `best.pt`.*
   **GPU-hour tally: v1 0.42 + v2 2.62 = 3.04 h** (budget 3 h: ~2 min over; no further Kaggle GPU runs).
 
+- **2026-11-21 (run 3, stage: tune + A4 on the fixed gallery — local Mac, DINOv2):** *tune (gp180_val only):* threshold **0.6960**, val unknown rejected 26.8% at known drop 4.6 pp (val known top-1 74.7%). *A4 (test):* unknown rejected **31.4%** (172 unknown crops) — **GAP** (≥ 70); known top-1 72.9% → 70.2%, drop **2.69 pp** ✓. Gap analysis: one global cosine threshold cannot separate unknowns from knowns because held-out products usually have a same-line sibling (same design, different flavour/size) whose DINOv2 similarity is as high as a true match, and studio→shelf shift lowers true-match scores; the 5 pp budget forces a threshold that rejects only the least similar unknowns. Fix (not applied — would change the method after test): margin score top-1 − top-2 over different product lines, or SIFT inlier count as the open-set score.
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
