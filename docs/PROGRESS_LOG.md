@@ -64,6 +64,8 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
 
 - **2026-11-20 23:01 (run 3, stage: Kaggle push):** Private datasets `roshaedaf/cse437-p5-data` (Grocery_products + Planogram_Dataset, 1.8 GB) and `roshaedaf/cse437-p5-code` (git archive of `p5/real-data-runs` + local `results.json`/`thresholds.json`) ready. Kernel **https://www.kaggle.com/code/roshaedaf/cse437-p5-gpu-run** v1 (private, T4, internet on; inputs + public `mohamedessam3112002/sku-110k`) pushed 23:01. Plan: pytest → splits with SKU-110K (hash check) → YOLOv8s training (guard 1.6 h) → A1, A2, A5 (GT + detector), error analysis, A6 CPU + GPU, report. **GPU-hour tally: v1 started 23:01** (budget 3 h total).
 
+- **2026-11-20 (run 3, stage: A4 — local Mac, DINOv2, test, val-tuned threshold 0.6851):** unknown rejected **22.7%** (150 unknown crops) — **GAP** (target ≥ 70%); known top-1 51.98% → 50.20%, drop **1.78 pp** (≤ 5 ✓). Gap analysis: (1) Grocery Products has many near-identical variants of the same brand/line, so a held-out product usually has a sibling in the gallery whose DINOv2 similarity is as high as a true match; (2) the studio→shelf domain gap lowers true-match similarity, so known and unknown score distributions overlap and no single cosine threshold separates them within the 5 pp budget; (3) val→test shift: on val the same threshold rejected 41.3%. Possible fix (not applied, protocol): margin/ratio score (top-1 vs top-2 of a different product line) or geometric verification as the open-set score.
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
