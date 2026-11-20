@@ -1,0 +1,15 @@
+{
+  "id": "roshaedaf/cse437-p5-wheels",
+  "title": "cse437-p5-wheels",
+  "code_file": "build_wheels.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": ["roshaedaf/cse437-p5-code"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

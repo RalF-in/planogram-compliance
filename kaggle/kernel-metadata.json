@@ -8,8 +8,14 @@
   "enable_gpu": true,
   "enable_tpu": false,
   "enable_internet": true,
-  "dataset_sources": ["roshaedaf/cse437-p5-code", "roshaedaf/cse437-p5-data", "mohamedessam3112002/sku-110k"],
+  "dataset_sources": [
+    "roshaedaf/cse437-p5-code",
+    "roshaedaf/cse437-p5-data",
+    "mohamedessam3112002/sku-110k"
+  ],
   "competition_sources": [],
-  "kernel_sources": [],
+  "kernel_sources": [
+    "roshaedaf/cse437-p5-wheels"
+  ],
   "model_sources": []
 }

@@ -95,7 +95,11 @@ def main():
     req = [l for l in (code / "requirements.txt").read_text().splitlines()
            if l.strip() and not l.startswith("#") and not l.startswith(("torch==", "torchvision==", "gradio=="))]
     (W / "req_kaggle.txt").write_text("\n".join(req) + "\n")
-    sh("pip", f"pip install -q -r {W/'req_kaggle.txt'}", fatal=True)
+    # prebuilt wheels from the CPU-only kernel <user>/cse437-p5-wheels (no compiling on GPU time)
+    whl = sorted(IN.rglob("numpy-1.26.4-*.whl"))
+    find_links = f"--find-links {whl[0].parent}" if whl else ""
+    log(f"prebuilt wheels: {whl[0].parent if whl else 'none (will compile)'}")
+    sh("pip", f"pip install -q {find_links} -r {W/'req_kaggle.txt'}", fatal=True)
     # numpy is pinned to 1.26.4 (requirements.txt); preinstalled packages built against numpy 2 must still
     # import - if not, install numpy-1.x-compatible builds of them and check again (cheap, before any GPU work)
     smoke = ('python -c "import numpy, scipy, cv2, torch, torchvision, ultralytics, open_clip, pandas, '

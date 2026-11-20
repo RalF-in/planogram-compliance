@@ -36,7 +36,12 @@ def main():
     yaml_path = yolo / "sku110k.yaml"
     yaml_path.write_text(f"path: {yolo.resolve()}\ntrain: train/images\nval: val/images\nnames: {{0: object}}\n")
 
-    from ultralytics import YOLO
+    from ultralytics import YOLO, settings
+
+    # third-party logger/tuner callbacks are irrelevant here and break with newer preinstalled packages
+    # (Kaggle: ray's raytune callback -> AttributeError at the first epoch end); switch them all off
+    settings.update({k: False for k in ("raytune", "wandb", "mlflow", "comet", "clearml", "dvc", "neptune",
+                                        "tensorboard", "hub") if k in settings})
 
     t0 = time.time()
     model = YOLO(D["model"])
