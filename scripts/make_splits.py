@@ -14,6 +14,8 @@ from plano.config import load_config  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/default.yaml")
+    ap.add_argument("--skip-sku110k", action="store_true",
+                    help="write only GP-180 + gallery splits (no SKU-110K annotations on this machine)")
     a = ap.parse_args()
     cfg = load_config(a.config)
     P, S, seed = cfg["paths"], cfg["splits"], cfg["seed"]
@@ -22,7 +24,7 @@ def main():
 
     # SKU-110K: official train/val/test; test subset of >= 500 images for A1
     sku = Path(P["sku110k"]) / "annotations"
-    for part in ("train", "val", "test"):
+    for part in () if a.skip_sku110k else ("train", "val", "test"):
         names = sorted(data.read_sku110k_csv(sku / f"annotations_{part}.csv"))
         if part == "train":
             names = splits.sku110k_test_subset(names, cfg["detector"]["train_subset"], seed)
