@@ -52,6 +52,14 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
   (3) Runbook: added a RESUME cell (restores splits/artifacts/outputs from Drive after a disconnect) and C7 + report cells. README and AI-usage log updated. Commit `Add C7 error analysis, report generator and IEEE draft`. Re-uploaded zip + runbook to Drive.
   No GitHub connector exists in the registry → GitHub push stays a 👤 step (Wed).
 
+- **2026-11-20 (run 3, Claude Code on local Mac — stage: setup, data, splits, review fixes):**
+  Hardware: Apple M4 (10 cores, 16 GB), no NVIDIA GPU → CPU/MPS branch locally; GPU work goes to Kaggle (T4).
+  Env: Python 3.11 venv, pinned requirements except **numpy 1.26.4** (ultralytics 8.3.40 needs numpy<2 on macOS; now pinned in requirements.txt and on Kaggle). Tests **18/18** pass.
+  Data: Grocery Products from the Drive link (7-Zip archive; 10,616 studio images, gallery = 10,545 products after excluding the 71 `Background/` shelf photos). **GP-180:** official zip (vision.deis.unibo.it) unreachable, no Wayback copy → `scripts/prepare_gp180.py` translates the **original Tonioni files bundled in the archive** (`bb/` = 4-corner boxes, `planos/` = Italian keys) to the expected layout, then applies the 2 gist fixes (graph links only: 13 nodes in s2_9, 2 in s4_46). 123 annotation + 123 planogram files → **122 pairs** (official release count could not be checked). Planograms are original, not rebuilt: **118/122** shelves have identical planogram/annotation label multisets; 4 differ (s1_28 [unused], s1_29 [test], s2_26 [val], s3_2 [test]). Sanity check on 3 shelves: boxes align visually, all labels in gallery. Deviation note added to README + report.
+  Splits (C4, commit `b3c1890`, before any tuning): gp180_val 20 `5ba88c82…`, gp180_test 50 `e12d6eb2…`, gallery_known 8,436 `d5cb4ca7…`, gallery_unknown 2,109 `d401b970…`. SKU-110K splits will be made on Kaggle.
+  Code: `--skip-sku110k`, `--gt-only` (A5), MPS for embeddings, voting SIFT/ORB matcher (one FLANN index, ratio-test votes, top-10 RANSAC, all cores), `configs/kaggle.yaml` (paths only, tested), `kaggle/run_gpu.py`. Kaggle: private dataset `roshaedaf/cse437-p5-data` uploaded; SKU-110K source = `mohamedessam3112002/sku-110k`.
+  Running now: threshold tuning on val (DINOv2); SIFT/ORB timing. GitHub: empty private repo `RalF-in/planogram-compliance` created, nothing pushed (push deferred to Wed).
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
