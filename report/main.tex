@@ -21,7 +21,10 @@ single studio image per product plus synthetic augmentations, and is rejected as
 are grouped into tilt-corrected rows and aligned with the planogram by Needleman--Wunsch alignment
 and Hungarian row matching, producing per-slot statuses and a compliance percentage. On the
 GP-180 test shelves the best retrieval method (\bestMethod) reaches \bestTopOne\% top-1 accuracy on
-ground-truth crops. \todo{one sentence each on A1/A2, A4, A5, A6 once measured.} New products are
+ground-truth crops. The detector reaches 0.744 mAP@0.5 on SKU-110K and 77.6\% recall on GP-180;
+90.6\% of injected planogram violations are found, but recognition errors cause 37.2\% false
+alarms and only 31.4\% of unknown products are rejected. A shelf is processed in 3.6\,s on a T4
+GPU. New products are
 added with a single indexing command and no retraining.
 \end{abstract}
 
@@ -65,7 +68,10 @@ README; all three are restricted to research or non-commercial use and no images
 \texttt{make\_splits.py}, hashed with SHA-256 and committed before any tuning. GP-180 shelves with
 both an annotation and a planogram are split into 20 validation and 50 test shelves. A1 uses a
 seeded 500-image subset of the official SKU-110K test split; the detector is trained on a 3{,}000-image
-subset of the training split to stay within 2 GPU-hours (C3). For the open-set protocol, a seeded
+subset of the training split to stay within 2 GPU-hours (C3); training took 0.62 GPU-hours.
+All GPU work ran on a Kaggle Tesla T4 (the brief allows Colab or Kaggle; same GPU class). Two
+kernel runs, one of which failed, used 3.04 GPU-hours in total, about 2 minutes over the 3-hour
+budget of C3; we report this rather than drop the run. For the open-set protocol, a seeded
 20\% of gallery products is removed from the index; crops of these products must be rejected (A4).
 The open-set threshold and the alignment scores are chosen on the validation shelves only; every
 number in Section~\ref{sec:results} is on the test split (C8).
@@ -79,6 +85,18 @@ could not compare this count against the official release. The planograms are th
 not rebuilt from the annotations: on 118 of 122 shelves the planogram lists exactly the annotated
 products, and on four (one validation, two test, one unused) it differs. Box geometry was checked
 visually on three shelves. A5 remains valid because violations are injected into the planogram.
+\textbf{Data-bug fix (gallery duplicates).} Our copy of Grocery Products contains 21
+\texttt{original/} and \texttt{originals/} sub-folders with 2{,}144 higher-resolution duplicates of
+existing studio images that are not listed in the official \texttt{TrainingFiles.txt}. Our first
+gallery indexed each duplicate as a separate product, so a correct match to the duplicate counted
+as an error, and 879 of the held-out ``unknown'' products still had their twin in the index. We
+found this in the error analysis (C7), removed the duplicate folders by a fixed rule (gallery =
+official list plus the 51 extra products that appear on GP-180 shelves; 8{,}401 products),
+regenerated and re-committed only the gallery splits with the same seed (6{,}721 known, 1{,}680
+unknown) before re-tuning, and re-ran every gallery-dependent number. The GP-180 validation and
+test shelves did not change. All numbers below use the fixed gallery; the invalid ones are archived
+in the repository. A6 was measured on Kaggle before the fix; the larger gallery affects only the
+k-NN search, well under 1\% of the per-shelf time.
 \textbf{Violation injection (F5).} A seeded generator edits each test planogram with swaps,
 removals and insertions at a 10--20\% rate (5 variants per shelf), so the true violations are
 known; we report the fraction detected and the false-alarm rate on unchanged slots (A5).
@@ -115,19 +133,67 @@ are \emph{extra}; compliance is the fraction of correct slots.
 Table~\ref{tab:acc} summarises the acceptance criteria on the test splits, and
 Table~\ref{tab:a3} compares the classical baseline with the learned embeddings on the same
 \nCrops{} ground-truth crops (C5). Latency is the mean and 95th percentile over 100 runs after 5
-warm-up runs, excluding model loading (C9), on a Colab T4 GPU and on the Colab CPU.
-\todo{2--3 sentences per criterion: what was reached, and for every \emph{gap} an honest gap
-analysis (C8): why, and what would close it.}
+warm-up runs, excluding model loading (C9), on a Kaggle Tesla T4 GPU and on the Kaggle CPU
+(Xeon, 2.0\,GHz). Recognition, open-set and compliance results were computed on an Apple M4
+laptop; they do not depend on the hardware. Two criteria pass (A3 and A6), and A5 meets its detection target but not its false-alarm target;
+for every gap we give the cause and the fix we would apply next (C8). No threshold or
+hyperparameter was changed after the test numbers were seen.
+
+\textbf{A1 (gap, 0.744).} We score the detector exactly as deployed: tiled inference with a
+confidence threshold of 0.25. Cutting the precision--recall curve at 0.25 lowers average
+precision; the standard Ultralytics evaluation (confidence 0.001, no tiling) gives 0.925 on the
+validation split. The 3{,}000-image training subset and 12 epochs, forced by the GPU budget, also
+limit it. Fix: train on the full split and score A1 at a low confidence threshold.
+
+\textbf{A2 (gap, 77.6\%).} GP-180 shelves are close-ups with few, large packages, unlike the dense,
+small facings of SKU-110K. Most misses are very large or partly cut-off packages at the image
+border. Fix: add larger tiles or a full-image pass, and tune tiling and NMS on GP-180 validation.
+
+\textbf{A3 (pass).} SIFT with voting and RANSAC reaches \bestTopOne\% top-1 and 88.9\% top-5 on
+all \nCrops{} test crops. CLIP and DINOv2 reach a higher top-5 (92.7\%) but a lower top-1 (77.4\%
+and 70.3\%). Local features win on top-1 because they separate near-identical package variants by
+small printed details, which global embeddings blur together; they lose on top-5 for blurred or
+low-texture crops. ResNet-50 is clearly weakest (54.7\%). Our pipeline uses DINOv2, chosen before
+the test run; we did not switch to SIFT afterwards.
+
+\textbf{A4 (gap, 31.4\% rejected, 2.7\,pp drop).} One global cosine threshold cannot separate unknown
+from known products: a held-out product almost always has a sibling in the gallery (same design,
+different flavour or size) that is as similar as a true match, and the studio-to-shelf gap lowers
+true-match scores. Keeping the known-product drop under 5 points therefore rejects only the least
+similar unknowns. Fix: use the margin between the top two product lines, or the SIFT inlier count,
+as the open-set score.
+
+\textbf{A5 (gap: 90.6\% found, 37.2\% false alarms with ground-truth boxes; 86.5\% / 59.4\% with
+detected boxes).} Injected violations are found well above the 80\% target, but every recognition
+error on an unchanged slot is reported as a misplaced or unknown product, so false alarms track
+the DINOv2 error rate; alignment adds none (Table~\ref{tab:err}). With the detector, missed and
+extra boxes add further alarms. Fix: recognise slots with SIFT or CLIP, and raise a violation only
+when the match margin is large.
+
+\textbf{A6 (pass on the mean).} A shelf takes 3.62\,s on average on the T4 (95th percentile
+7.18\,s, driven by shelves with many detections) and 18.3\,s on the CPU. Adding a SKU takes at most
+0.27\,s, far below 30\,s.
 
 \section{Ablations}
 Table~\ref{tab:abl} removes the two components we added to bridge the domain gap: gallery
-augmentation and geometric re-ranking (C6). \todo{interpret: which helps more, and on which failure
-type.}
+augmentation and geometric re-ranking (C6). Both help, and their gains add up: together they
+raise DINOv2 top-1 from 64.9\% to 70.3\%. Re-ranking helps top-1 more (+1.9 to +3.4 points) because
+SIFT inliers pick the right variant among near-identical candidates, but it cannot change top-5,
+which it only reorders. Augmentation adds 0.9 points of top-5, because synthetic blur, glare and
+perspective bring shelf crops closer to at least one gallery view.
 
 \section{Error analysis}
 We assigned every test failure to one cause (Table~\ref{tab:err}); Fig.~\ref{fig:fail} shows
 \nFailExamples{} seeded examples grouped by cause, each with the shelf context, the crop, the
-predicted gallery image and the true one. \todo{2 sentences per group on what the images show.}
+predicted gallery image and the true one. \emph{False detections} dominate the count (2{,}367).
+GP-180 annotates only the products that are in the gallery, so part of this group is likely real
+products without a label rather than detector errors; the rest are split or duplicated boxes at
+tile borders. \emph{Missed detections} (148) are large or cut-off packages (see A2).
+\emph{Same-category confusions} (85) are near-identical variants of one product line, such as two
+milk or tea packs that differ only in flavour text; re-ranking and OCR cues address these.
+\emph{Unknown accepted} (118) and \emph{known rejected} (58) are the two sides of the single
+threshold discussed under A4. Only one crop was confused with a product from another category,
+and no failure came from row grouping or alignment.
 \begin{figure}[t]\centering
 \IfFileExists{../outputs/failures/montage.jpg}{\includegraphics[width=\columnwidth]{../outputs/failures/montage.jpg}}{\fbox{\parbox{0.9\columnwidth}{\centering montage.jpg not yet generated}}}
 \caption{Failure cases on GP-180 test shelves, grouped by cause (C7).}\label{fig:fail}
@@ -143,16 +209,32 @@ non-compliance; we position it as an aid to auditors, and its known error rates
 \section{Limitations}
 One studio image per product limits robustness to new package designs and strong glare; a single
 global threshold trades unknown rejection against known accuracy for all categories at once; row
-grouping assumes roughly horizontal shelves; GP-180 contains only \todo{n} test shelves from a few
-stores, so results may not transfer to other store layouts. \todo{add limitations seen in the error
-analysis.}
+grouping assumes roughly horizontal shelves; GP-180 contains only 50 test shelves from a few
+stores, so results may not transfer to other store layouts. GP-180 labels only gallery products, so
+detector precision on these shelves is underestimated. The GP-180 annotations come from the copy
+bundled with Grocery Products, not from the official release. The detector saw only 3{,}000
+training images, and A6 was timed before the gallery fix.
 
 \section{Conclusion}
-\todo{3--4 sentences after results.}
+We built a planogram-compliance pipeline that recognises products from a single studio image and
+adds new products in under a second without retraining. Classical SIFT matching with RANSAC was the
+most accurate recogniser (79.7\% top-1), ahead of CLIP and DINOv2, because near-identical package
+variants are told apart by local detail. Violation detection meets its target, but false alarms,
+open-set rejection and detection recall on GP-180 do not. The common cause is a single global
+similarity score; a margin-based or geometrically verified score is the most promising next step.
 
 \appendices
 \section{AI-usage log (C13)}
-\todo{copy the final table from docs/AI\_USAGE\_LOG.md.}
+\footnotesize
+\begin{tabular}{@{}p{1.2cm}p{2.3cm}p{2.3cm}p{1.6cm}@{}}\toprule
+Date & Delegated & Failed / changed & Verified by team \\ \midrule
+19 Nov & Breakdown, schedule, full code scaffold, unit tests, Colab runbook (Claude). &
+Alignment scores flagged one of two swapped slots; Python \texttt{hash()} seeds not reproducible; data hosts unreachable from the agent. Fixed. & \todo{} \\
+20 Nov & Error-analysis module, report generator, IEEE draft (Claude). &
+Tested on synthetic data only at the time. & \todo{} \\
+20--21 Nov & Kaggle set-up, GP-180 conversion, fast SIFT/ORB matcher, all evaluations, gallery fix, results text (Claude Code, Claude). &
+Kaggle v1 failed (callback, compile time); macOS fork crash; overwritten results file; 2{,}144 duplicate gallery images found and fixed. & \todo{} \\
+\bottomrule\end{tabular}
 
 \begin{thebibliography}{99}
 \bibitem{goldman2019} E.~Goldman, R.~Herzig, A.~Eisenschtat, J.~Goldberger, and T.~Hassner,
