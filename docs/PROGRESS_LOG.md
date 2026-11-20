@@ -60,6 +60,8 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
   Code: `--skip-sku110k`, `--gt-only` (A5), MPS for embeddings, voting SIFT/ORB matcher (one FLANN index, ratio-test votes, top-10 RANSAC, all cores), `configs/kaggle.yaml` (paths only, tested), `kaggle/run_gpu.py`. Kaggle: private dataset `roshaedaf/cse437-p5-data` uploaded; SKU-110K source = `mohamedessam3112002/sku-110k`.
   Running now: threshold tuning on val (DINOv2); SIFT/ORB timing. GitHub: empty private repo `RalF-in/planogram-compliance` created, nothing pushed (push deferred to Wed).
 
+- **2026-11-20 (run 3, stage: tune — local Mac, DINOv2 ViT-S/14 on MPS):** Open-set threshold chosen on **gp180_val only** (known-product index, 8,436 products × 7 views): **threshold = 0.6851** (cosine), unknown rejected **41.3%** at known top-1 drop **3.6 pp** (val known top-1 56.3%). Fixed from now on (`artifacts/thresholds.json`). Likely A4 gap (target ≥ 70% rejected); not changed after seeing this. Also: SIFT/ORB voting matcher timed on the real gallery — SIFT 0.07 s/crop, ORB 1.7 s/crop → all 656 test crops, no `--max-crops`. macOS fork crash in the parallel matcher fixed (threads on macOS, fork on Linux). GitHub: private repo `RalF-in/planogram-compliance`, pushed after each milestone (supersedes the "push deferred" note above).
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
