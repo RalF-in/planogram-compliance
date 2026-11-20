@@ -13,6 +13,8 @@ annotated image + JSON/CSV compliance report (F7). New products are added with o
 | Build index | `python scripts/index.py build --method dinov2` |
 | Add a SKU | `python scripts/index.py add --image <front.jpg> --label <Food/Cat/id>` |
 | Evaluate (all numbers) | `python scripts/evaluate.py --task all` |
+| Error analysis (C7) | `python scripts/error_analysis.py` |
+| Report tables (C12) | `python scripts/make_report.py` → `report/` |
 | Demo | `python scripts/demo.py --image <shelf.jpg> --planogram <sX_Y.json>` or `--gradio` |
 | Unit tests | `python -m pytest -q tests` |
 
@@ -30,6 +32,7 @@ src/plano/augment.py   blur / colour jitter / perspective / glare of the studio 
 src/plano/shelf.py     rows (tilt-corrected), Needleman-Wunsch alignment, slot statuses (F4)
 src/plano/inject.py    seeded swap/remove/insert violation generator + A5 scorer (F5)
 src/plano/report.py    annotated image, JSON/CSV report                        (F7)
+src/plano/errors.py    failure causes + proposed fix per cause         (C7)
 src/plano/metrics.py   AP@0.5, recall@IoU, latency mean/p95                    (A1, A2, C9)
 ```
 

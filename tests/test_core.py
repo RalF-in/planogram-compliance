@@ -131,3 +131,26 @@ def test_split_hash(tmp_path):
         pass
     k, u = openset_holdout([f"p{i}" for i in range(100)], 0.2, 437)
     assert len(u) == 20 and not set(k) & set(u)
+
+
+# ----------------------------------------------------------------- C7 error analysis
+def test_error_causes():
+    from plano.errors import analyse_shelf, pick_examples, recognition_cause, summarise
+    known = {"Food/Cereals/1", "Food/Cereals/2", "Food/Coffee/1"}
+    assert recognition_cause("Food/Cereals/1", "Food/Cereals/1", known) is None
+    assert recognition_cause("Food/Cereals/1", "Food/Cereals/2", known) == "confused_same_category"
+    assert recognition_cause("Food/Cereals/1", "Food/Coffee/1", known) == "confused_other_category"
+    assert recognition_cause("Food/Cereals/1", "unknown", known) == "known_rejected"
+    assert recognition_cause("Food/Tea/9", "Food/Coffee/1", known) == "unknown_accepted"
+    assert recognition_cause("Food/Tea/9", "unknown", known) is None
+
+    rows = [["Food/Cereals/1", "Food/Cereals/2", "Food/Coffee/1"]]
+    b, gt = shelf(rows)
+    pred = ["Food/Cereals/1", "Food/Coffee/1", "Food/Coffee/1"]
+    res = [[(p, 0.9)] for p in pred]
+    det = np.vstack([b[[0, 2]], [[500, 500, 540, 580]]])        # middle facing missed + one false box
+    fs = analyse_shelf("s", b, gt, pred, res, known, check_compliance(Planogram("s", rows), b, pred), det)
+    c = summarise(fs)["counts"]
+    assert c["confused_other_category"] == 1 and c["missed_detection"] == 1 and c["false_detection"] == 1
+    assert c["alignment_error"] == 0
+    assert len(pick_examples(fs, 1)) == 3

@@ -1,0 +1,119 @@
+"""C12: turn outputs/results.json into LaTeX tables for report/main.tex (every number comes from the
+evaluation script, C10).
+
+python scripts/make_report.py            # -> report/results_macros.tex, report/tables.tex
+Then compile report/main.tex (Overleaf: upload the report/ folder + outputs/failures/montage.jpg).
+Missing results are printed as "--" so the draft always compiles.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from plano.config import load_config  # noqa: E402
+
+
+def f(x, nd=1, pct=False):
+    if x is None: return "--"
+    return f"{x:.{nd}f}" + (r"\%" if pct else "")
+
+
+def ok(d):
+    if not d or "pass" not in d: return "--"
+    return r"\textbf{pass}" if d["pass"] else r"\textit{gap}"
+
+
+def g(d, *keys):
+    for k in keys:
+        if not isinstance(d, dict) or k not in d: return None
+        d = d[k]
+    return d
+
+
+def tables(R):
+    a1, a2, a3, a4, a5 = (R.get(k, {}) for k in ("a1", "a2", "a3", "a4", "a5"))
+    gpu = R.get("a6_Colab T4", {}); cpu = R.get("a6_Colab CPU", {})
+    out = []
+    # ---- acceptance table
+    rows = [
+        ("A1", "SKU-110K mAP@0.5 ($\\geq$0.80)", f(g(a1, "A1_mAP50"), 3), ok(a1)),
+        ("A2", "GP-180 recall@0.5 ($\\geq$85\\%)", f(g(a2, "A2_recall50_pct"), 1, True), ok(a2)),
+        ("A3", "top-1 / top-5 ($\\geq$65 / 85\\%)",
+         f"{f(g(a3, 'A3', g(a3, 'best') or '', 'top1'))} / {f(g(a3, 'A3', g(a3, 'best') or '', 'top5'))}", ok(a3)),
+        ("A4", "unknown rejected ($\\geq$70\\%) / drop ($\\leq$5 pp)",
+         f"{f(g(a4, 'unknown_rejected_pct'))} / {f(g(a4, 'drop_pp'))}", ok(a4)),
+        ("A5", "violations found / false alarms, GT boxes",
+         f"{f(g(a5, 'gt_boxes', 'detection_pct'))} / {f(g(a5, 'gt_boxes', 'false_alarm_pct'))}", ok(a5.get("gt_boxes"))),
+        ("A5", "\\quad same, detector boxes",
+         f"{f(g(a5, 'detector', 'detection_pct'))} / {f(g(a5, 'detector', 'false_alarm_pct'))}", ok(a5.get("detector"))),
+        ("A6", "s/shelf T4 mean / p95 ($\\leq$5 s)",
+         f"{f(g(gpu, 'shelf_latency', 'mean_s'), 2)} / {f(g(gpu, 'shelf_latency', 'p95_s'), 2)}", ok(gpu)),
+        ("A6", "s/shelf CPU mean / p95",
+         f"{f(g(cpu, 'shelf_latency', 'mean_s'), 2)} / {f(g(cpu, 'shelf_latency', 'p95_s'), 2)}", "--"),
+        ("A6", "add-a-SKU, max s ($\\leq$30 s)", f(g(gpu, "add_sku_s_max"), 2), ok(gpu)),
+    ]
+    out.append(r"\begin{table}[t]\centering\caption{Acceptance criteria on the GP-180 / SKU-110K \emph{test} splits.}"
+               r"\label{tab:acc}\small\begin{tabular}{@{}llrl@{}}\toprule Code & Criterion & Result & \\ \midrule")
+    out += [" & ".join(r) + r" \\" for r in rows]
+    out.append(r"\bottomrule\end{tabular}\end{table}")
+    # ---- method comparison (A3, C5)
+    names = {"sift": "SIFT+RANSAC (classical)", "orb": "ORB+RANSAC (classical)", "resnet50": "ResNet-50 (CNN)",
+             "dinov2": "DINOv2 ViT-S/14", "clip": "CLIP ViT-B/32"}
+    out.append(r"\begin{table}[t]\centering\caption{Recognition on GT crops of GP-180 test shelves (A3, C5).}"
+               r"\label{tab:a3}\small\begin{tabular}{@{}lrrrr@{}}\toprule Method & top-1 & top-5 & ms/crop & MB \\ \midrule")
+    for m, d in (g(a3, "A3") or {k: {} for k in names}).items():
+        out.append(f"{names.get(m, m)} & {f(d.get('top1'))} & {f(d.get('top5'))} & "
+                   f"{f(d.get('latency_ms_per_crop'))} & {f(d.get('index_MB'))} \\\\")
+    out.append(r"\bottomrule\end{tabular}\end{table}")
+    # ---- ablations (C6)
+    out.append(r"\begin{table}[t]\centering\caption{Ablations on GT crops, test split (C6).}"
+               r"\label{tab:abl}\small\begin{tabular}{@{}ccrr@{}}\toprule Gallery aug. & Geom. re-rank & top-1 & top-5 \\ \midrule")
+    abl = R.get("ablations") or [{"augment": a, "rerank": r} for a in (True, False) for r in (True, False)]
+    for d in abl:
+        out.append(f"{'on' if d['augment'] else 'off'} & {'on' if d['rerank'] else 'off'} & "
+                   f"{f(d.get('top1'))} & {f(d.get('top5'))} \\\\")
+    out.append(r"\bottomrule\end{tabular}\end{table}")
+    # ---- error analysis (C7)
+    c7 = R.get("C7", {})
+    out.append(r"\begin{table}[t]\centering\caption{Failures on test shelves by cause, with the proposed fix (C7).}"
+               r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrp{4.6cm}@{}}\toprule Cause & $n$ & Proposed fix \\ \midrule")
+    from plano.errors import CAUSES, FIXES
+    for c in CAUSES:
+        out.append(f"{c.replace('_', ' ')} & {g(c7, 'counts', c) if c7 else '--'} & {FIXES[c].replace('%', r'\%')} \\\\")
+    out.append(r"\bottomrule\end{tabular}\end{table}")
+    return "\n".join(out)
+
+
+def macros(R, cfg):
+    a3, a4 = R.get("a3", {}), R.get("a4", {})
+    best = g(a3, "best")
+    m = {
+        "bestMethod": best or "--",
+        "bestTopOne": f(g(a3, "A3", best or "", "top1")),
+        "threshold": f(g(a4, "threshold"), 3),
+        "nCrops": str(g(a3, "n_crops") or "--"),
+        "nUnknownCrops": str(g(a4, "n_unknown_crops") or "--"),
+        "seed": str(cfg["seed"]),
+        "nFailExamples": str(g(R, "C7", "n_examples_saved") or "--"),
+    }
+    return "\n".join(rf"\newcommand{{\{k}}}{{{v}}}" for k, v in m.items())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default="configs/default.yaml")
+    a = ap.parse_args()
+    cfg = load_config(a.config)
+    res = Path(cfg["paths"]["outputs"]) / "results.json"
+    R = json.loads(res.read_text()) if res.exists() else {}
+    if not R: print(f"WARNING: {res} not found - writing tables with '--' placeholders")
+    out = ROOT / "report"; out.mkdir(exist_ok=True)
+    (out / "tables.tex").write_text(tables(R))
+    (out / "results_macros.tex").write_text(macros(R, cfg))
+    print(f"wrote {out/'tables.tex'} and {out/'results_macros.tex'} from {len(R)} result groups")
+
+
+if __name__ == "__main__":
+    main()

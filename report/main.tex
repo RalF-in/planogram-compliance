@@ -1,0 +1,175 @@
+% CSE437 Project 5 -- IEEE conference format, 6-8 pages (C12).
+% Numbers come from outputs/results.json via `python scripts/make_report.py` (C10).
+% Search for \todo{ to find what the team still has to write after the experiments.
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx,booktabs,amsmath,url,xcolor}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\input{results_macros}
+
+\begin{document}
+\title{Retail Shelf Planogram Compliance with\\Open-Set SKU Recognition from a Single Studio Image}
+\author{\IEEEauthorblockN{\todo{Member 1, ID}, \todo{Member 2, ID}, \todo{Member 3, ID}}
+\IEEEauthorblockA{Department of CSE, Daffodil International University\\CSE437 Computer Vision -- Project 5}}
+\maketitle
+
+\begin{abstract}
+We present a pipeline that checks whether a photographed store shelf matches its planogram. A
+class-agnostic YOLOv8 detector, fine-tuned on SKU-110K with tiled inference, proposes every
+facing; each crop is identified by nearest-neighbour retrieval against a gallery that contains a
+single studio image per product plus synthetic augmentations, and is rejected as
+\emph{unknown} when its similarity falls below a threshold chosen on validation shelves. Detections
+are grouped into tilt-corrected rows and aligned with the planogram by Needleman--Wunsch alignment
+and Hungarian row matching, producing per-slot statuses and a compliance percentage. On the
+GP-180 test shelves the best retrieval method (\bestMethod) reaches \bestTopOne\% top-1 accuracy on
+ground-truth crops. \todo{one sentence each on A1/A2, A4, A5, A6 once measured.} New products are
+added with a single indexing command and no retraining.
+\end{abstract}
+
+\section{Introduction and industry context}
+Consumer-goods manufacturers pay retailers for specific shelf placements, described by a
+\emph{planogram}: the ordered list of products on each shelf row. Audits are still largely manual,
+and out-of-stock or misplaced products cost retailers an estimated several percent of sales.
+Automating the audit from a phone photo is difficult for four reasons that shape our design:
+(i) only one studio image per product is usually available, so a per-SKU classifier cannot be
+trained and there is a strong studio-to-shelf domain gap; (ii) package variants (flavours, sizes)
+are near-identical; (iii) shelves are dense with small, partly occluded facings; and (iv) the
+catalogue changes weekly, so unseen products must be recognised as \emph{unknown} and new products
+must be added without retraining. Our contributions are a reproducible open-set pipeline that
+meets these constraints, a comparison of classical, CNN and ViT retrieval on the same test set, and
+an analysis of where it fails.
+
+\section{Related work}
+\textbf{Dense product detection.} Goldman \emph{et al.}~\cite{goldman2019} introduced SKU-110K,
+showing that generic detectors struggle with densely packed, similar objects; we fine-tune
+YOLOv8~\cite{yolov8} on it and add tiled inference for small facings.
+\textbf{Product recognition from few exemplars.} George and Floerkemeier~\cite{george2014}
+released the Grocery Products dataset with one studio image per product. Tonioni and
+Di~Stefano~\cite{tonioni2017} cast shelf recognition as sub-graph isomorphism against a
+planogram and released the GP-180 annotations we use; Tonioni \emph{et al.}~\cite{tonioni2018}
+replaced local features by learned global descriptors.
+\textbf{Local features.} SIFT~\cite{lowe2004} and ORB~\cite{rublee2011} with RANSAC
+verification~\cite{fischler1981} are our classical baseline and our re-ranking stage.
+\textbf{Global embeddings.} We compare an ImageNet ResNet-50~\cite{he2016}, self-supervised
+DINOv2~\cite{oquab2023} and the vision--language model CLIP~\cite{radford2021} (OpenCLIP LAION-2B weights), used frozen as
+retrieval embeddings.
+\textbf{Sequence alignment.} Planogram rows are compared with detected rows by global alignment
+\cite{needleman1970}, which handles insertions and removals naturally.
+
+\section{Datasets and protocol}
+\textbf{Data (C2).} SKU-110K~\cite{goldman2019} (detector training and A1), Grocery
+Products~\cite{george2014} (studio gallery, one image per product) and GP-180 shelf annotations
+and planograms~\cite{tonioni2017}. URLs, versions and download dates are listed in the repository
+README; all three are restricted to research or non-commercial use and no images are redistributed
+(C14).
+\textbf{Splits (C4).} All split lists are generated once with seed \seed{} by
+\texttt{make\_splits.py}, hashed with SHA-256 and committed before any tuning. GP-180 shelves with
+both an annotation and a planogram are split into 20 validation and 50 test shelves. A1 uses a
+seeded 500-image subset of the official SKU-110K test split; the detector is trained on a 3{,}000-image
+subset of the training split to stay within 2 GPU-hours (C3). For the open-set protocol, a seeded
+20\% of gallery products is removed from the index; crops of these products must be rejected (A4).
+The open-set threshold and the alignment scores are chosen on the validation shelves only; every
+number in Section~\ref{sec:results} is on the test split (C8).
+\textbf{Violation injection (F5).} A seeded generator edits each test planogram with swaps,
+removals and insertions at a 10--20\% rate (5 variants per shelf), so the true violations are
+known; we report the fraction detected and the false-alarm rate on unchanged slots (A5).
+
+\section{Method}
+\textbf{Detection (F1).} A single-class YOLOv8s is fine-tuned on SKU-110K at 1024\,px for 12
+epochs. At test time the shelf is processed in 1024\,px tiles with 20\% overlap; tile detections are
+merged with non-maximum suppression (IoU 0.5), which recovers small facings that a single
+down-scaled pass misses.
+\textbf{Gallery and augmentation.} Each product has exactly one studio image. To bridge the
+studio-to-shelf gap we add six synthetic views per product (Gaussian blur, HSV colour jitter, random
+perspective warp, specular glare), seeded per product so the index is reproducible. No classifier
+is trained; adding a product means embedding its image and views (F6).
+\textbf{Recognition (F2).} We compare (a) SIFT or ORB matching with Lowe's ratio test and RANSAC
+homography verification, scored by the inlier count; (b) ResNet-50 global-average-pooled features;
+(c) DINOv2 ViT-S/14 and CLIP ViT-B/32 image embeddings. Embeddings are L2-normalised and
+searched by cosine k-NN; a product's score is its best match over its views.
+\textbf{Open set and re-ranking (F3).} A crop is labelled \emph{unknown} when its top-1 similarity
+is below a threshold $\tau$. $\tau$ is chosen on validation to maximise unknown rejection subject to
+known-product top-1 dropping by at most 5 points (selected $\tau=\threshold$). Optionally the top-5
+candidates are re-ranked by SIFT+RANSAC inlier count to separate near-identical variants.
+\textbf{Shelf structure (F4).} The median slope between horizontally adjacent boxes estimates the
+camera tilt, which is removed from box centres before grouping boxes into rows (centres closer than
+half the median box height). Each detected row is aligned with each planogram row by
+Needleman--Wunsch (match $+2$, mismatch $-0.5$, gap $-1.5$; with these scores an adjacent swap
+aligns as two substitutions rather than gap--match--gap), and rows are paired by the Hungarian
+algorithm on alignment scores, so missing or extra rows do not break the matching. Each planogram
+slot becomes \emph{correct}, \emph{misplaced}, \emph{unknown} or \emph{missing}; unaligned detections
+are \emph{extra}; compliance is the fraction of correct slots.
+\textbf{Output (F7).} An annotated image (colour per status) and JSON/CSV reports.
+
+\section{Results}\label{sec:results}
+\input{tables}
+Table~\ref{tab:acc} summarises the acceptance criteria on the test splits, and
+Table~\ref{tab:a3} compares the classical baseline with the learned embeddings on the same
+\nCrops{} ground-truth crops (C5). Latency is the mean and 95th percentile over 100 runs after 5
+warm-up runs, excluding model loading (C9), on a Colab T4 GPU and on the Colab CPU.
+\todo{2--3 sentences per criterion: what was reached, and for every \emph{gap} an honest gap
+analysis (C8): why, and what would close it.}
+
+\section{Ablations}
+Table~\ref{tab:abl} removes the two components we added to bridge the domain gap: gallery
+augmentation and geometric re-ranking (C6). \todo{interpret: which helps more, and on which failure
+type.}
+
+\section{Error analysis}
+We assigned every test failure to one cause (Table~\ref{tab:err}); Fig.~\ref{fig:fail} shows
+\nFailExamples{} seeded examples grouped by cause, each with the shelf context, the crop, the
+predicted gallery image and the true one. \todo{2 sentences per group on what the images show.}
+\begin{figure}[t]\centering
+\IfFileExists{../outputs/failures/montage.jpg}{\includegraphics[width=\columnwidth]{../outputs/failures/montage.jpg}}{\fbox{\parbox{0.9\columnwidth}{\centering montage.jpg not yet generated}}}
+\caption{Failure cases on GP-180 test shelves, grouped by cause (C7).}\label{fig:fail}
+\end{figure}
+
+\section{Ethics and licences}
+All datasets are public and used under their research or non-commercial licences; images are not
+redistributed in the repository, only small illustrative crops appear in this report. The shelf
+images contain no people. A deployed system could be used to penalise store staff for
+non-compliance; we position it as an aid to auditors, and its known error rates
+(Table~\ref{tab:acc}) should be shown to anyone acting on its reports.
+
+\section{Limitations}
+One studio image per product limits robustness to new package designs and strong glare; a single
+global threshold trades unknown rejection against known accuracy for all categories at once; row
+grouping assumes roughly horizontal shelves; GP-180 contains only \todo{n} test shelves from a few
+stores, so results may not transfer to other store layouts. \todo{add limitations seen in the error
+analysis.}
+
+\section{Conclusion}
+\todo{3--4 sentences after results.}
+
+\appendices
+\section{AI-usage log (C13)}
+\todo{copy the final table from docs/AI\_USAGE\_LOG.md.}
+
+\begin{thebibliography}{99}
+\bibitem{goldman2019} E.~Goldman, R.~Herzig, A.~Eisenschtat, J.~Goldberger, and T.~Hassner,
+``Precise detection in densely packed scenes,'' in \emph{Proc. IEEE/CVF CVPR}, 2019, pp. 5227--5236.
+\bibitem{george2014} M.~George and C.~Floerkemeier, ``Recognizing products: A per-exemplar
+multi-label image classification approach,'' in \emph{Proc. ECCV}, 2014, pp. 440--455.
+\bibitem{tonioni2017} A.~Tonioni and L.~Di~Stefano, ``Product recognition in store shelves as a
+sub-graph isomorphism problem,'' in \emph{Proc. ICIAP}, 2017, pp. 682--693.
+\bibitem{tonioni2018} A.~Tonioni, E.~Serra, and L.~Di~Stefano, ``A deep learning pipeline for
+product recognition on store shelves,'' in \emph{Proc. IEEE IPAS}, 2018, pp. 25--31.
+\bibitem{yolov8} G.~Jocher, A.~Chaurasia, and J.~Qiu, ``Ultralytics YOLOv8,'' 2023. [Online].
+Available: \url{https://github.com/ultralytics/ultralytics}
+\bibitem{lowe2004} D.~G.~Lowe, ``Distinctive image features from scale-invariant keypoints,''
+\emph{Int. J. Comput. Vis.}, vol. 60, no. 2, pp. 91--110, 2004.
+\bibitem{rublee2011} E.~Rublee, V.~Rabaud, K.~Konolige, and G.~Bradski, ``ORB: An efficient
+alternative to SIFT or SURF,'' in \emph{Proc. IEEE ICCV}, 2011, pp. 2564--2571.
+\bibitem{fischler1981} M.~A.~Fischler and R.~C.~Bolles, ``Random sample consensus: A paradigm for
+model fitting with applications to image analysis and automated cartography,'' \emph{Commun. ACM},
+vol. 24, no. 6, pp. 381--395, 1981.
+\bibitem{he2016} K.~He, X.~Zhang, S.~Ren, and J.~Sun, ``Deep residual learning for image
+recognition,'' in \emph{Proc. IEEE CVPR}, 2016, pp. 770--778.
+\bibitem{oquab2023} M.~Oquab \emph{et al.}, ``DINOv2: Learning robust visual features without
+supervision,'' \emph{Trans. Mach. Learn. Res.}, 2024.
+\bibitem{radford2021} A.~Radford \emph{et al.}, ``Learning transferable visual models from natural
+language supervision,'' in \emph{Proc. ICML}, 2021, pp. 8748--8763.
+\bibitem{needleman1970} S.~B.~Needleman and C.~D.~Wunsch, ``A general method applicable to the
+search for similarities in the amino acid sequence of two proteins,'' \emph{J. Mol. Biol.},
+vol. 48, no. 3, pp. 443--453, 1970.
+\end{thebibliography}
+\end{document}
