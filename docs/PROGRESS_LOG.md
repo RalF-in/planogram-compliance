@@ -62,6 +62,8 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
 
 - **2026-11-20 (run 3, stage: tune — local Mac, DINOv2 ViT-S/14 on MPS):** Open-set threshold chosen on **gp180_val only** (known-product index, 8,436 products × 7 views): **threshold = 0.6851** (cosine), unknown rejected **41.3%** at known top-1 drop **3.6 pp** (val known top-1 56.3%). Fixed from now on (`artifacts/thresholds.json`). Likely A4 gap (target ≥ 70% rejected); not changed after seeing this. Also: SIFT/ORB voting matcher timed on the real gallery — SIFT 0.07 s/crop, ORB 1.7 s/crop → all 656 test crops, no `--max-crops`. macOS fork crash in the parallel matcher fixed (threads on macOS, fork on Linux). GitHub: private repo `RalF-in/planogram-compliance`, pushed after each milestone (supersedes the "push deferred" note above).
 
+- **2026-11-20 23:01 (run 3, stage: Kaggle push):** Private datasets `roshaedaf/cse437-p5-data` (Grocery_products + Planogram_Dataset, 1.8 GB) and `roshaedaf/cse437-p5-code` (git archive of `p5/real-data-runs` + local `results.json`/`thresholds.json`) ready. Kernel **https://www.kaggle.com/code/roshaedaf/cse437-p5-gpu-run** v1 (private, T4, internet on; inputs + public `mohamedessam3112002/sku-110k`) pushed 23:01. Plan: pytest → splits with SKU-110K (hash check) → YOLOv8s training (guard 1.6 h) → A1, A2, A5 (GT + detector), error analysis, A6 CPU + GPU, report. **GPU-hour tally: v1 started 23:01** (budget 3 h total).
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
