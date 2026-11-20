@@ -42,3 +42,12 @@ def test_a5_gt_only_skips_detector(monkeypatch):
     assert evaluate.a5_variants(None, "dinov2", gt_only=True) == {"gt_boxes": {"det": False}}
     assert calls == [False]
     assert set(evaluate.a5_variants(None, "dinov2")) == {"gt_boxes", "detector"} and calls == [False, False, True]
+
+
+def test_kaggle_config_differs_only_in_paths():
+    from plano.config import load_config
+    root = Path(__file__).resolve().parents[1] / "configs"
+    d, k = load_config(root / "default.yaml"), load_config(root / "kaggle.yaml")
+    assert set(d["paths"]) == set(k["paths"])
+    d.pop("paths"); k.pop("paths")
+    assert d == k

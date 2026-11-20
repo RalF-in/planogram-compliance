@@ -16,6 +16,8 @@ from plano.config import load_config, seed_everything  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/default.yaml")
+    ap.add_argument("--max-hours", type=float, default=2.0,
+                    help="C3 wall-clock guard: stop before an epoch that would end past this budget")
     a = ap.parse_args()
     cfg = load_config(a.config)
     seed_everything(cfg["seed"])
@@ -38,6 +40,15 @@ def main():
 
     t0 = time.time()
     model = YOLO(D["model"])
+
+    def guard(trainer):  # stop if one more epoch (at the mean epoch time so far) would exceed the budget
+        done = trainer.epoch + 1
+        per_epoch = (time.time() - t0) / done
+        if (time.time() - t0) + per_epoch > a.max_hours * 3600:
+            print(f"[guard] stopping after epoch {done}: next epoch would exceed {a.max_hours} h")
+            trainer.stop = True
+
+    model.add_callback("on_fit_epoch_end", guard)
     model.train(data=str(yaml_path), imgsz=D["imgsz"], epochs=D["epochs"], batch=D["batch"],
                 seed=cfg["seed"], deterministic=True, max_det=D["max_det"], project="runs", name="sku110k",
                 exist_ok=True, plots=True)

@@ -1,0 +1,15 @@
+{
+  "id": "roshaedaf/cse437-p5-gpu-run",
+  "title": "cse437-p5-gpu-run",
+  "code_file": "run_gpu.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": ["roshaedaf/cse437-p5-code", "roshaedaf/cse437-p5-data", "mohamedessam3112002/sku-110k"],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

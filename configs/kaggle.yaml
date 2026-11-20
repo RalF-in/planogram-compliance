@@ -1,0 +1,67 @@
+# Kaggle (T4) run: identical to default.yaml except paths (data read-only under /kaggle/input,
+# everything produced under /kaggle/working). run_gpu.py re-resolves the input mounts if needed.
+# All paths/thresholds live here (C10: no hard-coded paths or thresholds).
+seed: 437
+
+paths:
+  data_root: /kaggle/input
+  sku110k: /kaggle/input/sku-110k/SKU110K_fixed            # images/ + annotations/annotations_{train,val,test}.csv
+  grozi: /kaggle/input/cse437-p5-data/Grocery_products           # Training/ (gallery) + Testing/storeN/images/
+  gp180_ann: /kaggle/input/cse437-p5-data/Planogram_Dataset/annotations   # sX_Y.csv
+  gp180_plano: /kaggle/input/cse437-p5-data/Planogram_Dataset/planograms  # sX_Y.json (apply laitalaj gist fixes)
+  splits: /kaggle/working/splits
+  index_dir: /kaggle/working/artifacts/index
+  outputs: /kaggle/working/outputs
+  detector_weights: /kaggle/working/artifacts/detector/best.pt
+  thresholds: /kaggle/working/artifacts/thresholds.json
+
+splits:
+  sku110k_test_subset: 500       # A1 requires >= 500 test images
+  gp180_val: 20                  # brief: 20 val / 50 test
+  gp180_test: 50
+  openset_fraction: 0.20         # 20% of gallery products held out as unknown
+
+detector:
+  model: yolov8s.pt
+  imgsz: 1024
+  epochs: 12
+  batch: 8
+  train_subset: 3000             # SKU-110K train images used (fits <= 2 GPU-hours)
+  conf: 0.25
+  iou_nms: 0.5
+  max_det: 600
+  tiling:
+    enabled: true
+    tile: 1024
+    overlap: 0.2
+
+retrieval:
+  method: dinov2                 # sift | orb | resnet50 | dinov2 | clip
+  topk: 5
+  augment_gallery: true
+  n_augment: 6
+  crop_size: 224
+  local:
+    ratio: 0.75
+    ransac_reproj: 5.0
+    min_inliers: 8
+    max_features: 1000
+  rerank:
+    enabled: true                # geometric re-ranking of top-k (F3, optional)
+    k: 5
+
+openset:
+  threshold: null                # chosen on validation by scripts/eval.py --tune-threshold
+  target_known_drop_pp: 5.0
+
+shelf:
+  row_eps_frac: 0.5              # rows: boxes whose y-centres differ < eps * median height
+  gap_penalty: -1.5             # tuned so an adjacent swap aligns as 2 substitutions
+  match_score: 2.0
+  mismatch_score: -0.5
+
+inject:
+  rate_min: 0.10
+  rate_max: 0.20
+  ops: [swap, remove, insert]
+  n_variants: 5
