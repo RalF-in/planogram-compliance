@@ -34,7 +34,9 @@ def g(d, *keys):
 
 def tables(R):
     a1, a2, a3, a4, a5 = (R.get(k, {}) for k in ("a1", "a2", "a3", "a4", "a5"))
-    gpu = R.get("a6_Colab T4", {}); cpu = R.get("a6_Colab CPU", {})
+    a6 = {k: v for k, v in R.items() if k.startswith("a6_")}
+    gpu = R.get("a6") or next((v for k, v in a6.items() if "CPU" not in k), {})
+    cpu = next((v for k, v in a6.items() if "CPU" in k), {})
     out = []
     # ---- acceptance table
     rows = [

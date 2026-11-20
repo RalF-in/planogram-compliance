@@ -96,6 +96,11 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
   *C7 (GT boxes, DINOv2):* 262 failures: unknown accepted 118, known rejected 58, same-category confusion 85, other-category 1 — the duplicate-gallery confusions are gone; top confusions are true near-identical variants (Milk/19→26, Tea/71→74).
   Next: A5 with detector boxes + C7 with detector, locally with Kaggle v2 `best.pt`.
 
+- **2026-11-21 (run 3, stage: A5 detector + C7 detector — local Mac, Kaggle v2 `best.pt`, fixed gallery):**
+  *A5, detector boxes:* violations detected **86.5%** (498/576 ✓ ≥ 80); false alarms **59.4%** (1,765/2,972) → **GAP** (≤ 10). On top of the recognition errors seen with GT boxes (37.2%), missed boxes (A2 recall 77.6%) leave planogram slots empty and extra or split boxes add items that are not in the planogram; both are reported as violations.
+  *C7 (detector, DINOv2, 50 test shelves):* 2,777 failures: false detection 2,367, missed detection 148, unknown accepted 118, known rejected 58, same-category confusion 85, other-category 1, alignment error 0; 16 examples saved in `outputs/failures/`. Main fix: GP-specific detector fine-tuning (large close-up packages) and NMS/tiling tuned on val, then the recognition fixes above.
+  Kaggle A1/A2/A6 merged into `outputs/results.json` (`scripts/merge_kaggle.py`; gallery-dependent Kaggle entries not merged). `make_report.py` reads the Kaggle A6 keys.
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
