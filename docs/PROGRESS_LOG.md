@@ -89,6 +89,13 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
 
 - **2026-11-21 (run 3, stage: tune + A4 on the fixed gallery — local Mac, DINOv2):** *tune (gp180_val only):* threshold **0.6960**, val unknown rejected 26.8% at known drop 4.6 pp (val known top-1 74.7%). *A4 (test):* unknown rejected **31.4%** (172 unknown crops) — **GAP** (≥ 70); known top-1 72.9% → 70.2%, drop **2.69 pp** ✓. Gap analysis: one global cosine threshold cannot separate unknowns from knowns because held-out products usually have a same-line sibling (same design, different flavour/size) whose DINOv2 similarity is as high as a true match, and studio→shelf shift lowers true-match scores; the 5 pp budget forces a threshold that rejects only the least similar unknowns. Fix (not applied — would change the method after test): margin score top-1 − top-2 over different product lines, or SIFT inlier count as the open-set score.
 
+- **2026-11-21 04:35 (run 3, stage: A3 + ablations + A5 (GT) + C7 on the fixed gallery — local Mac):**
+  *A3 (GP-180 test, all 656 GT crops, gallery 8,401 products, no `--max-crops`):* top-1 / top-5 / ms per crop / index MB: **SIFT 79.7 / 88.9 / 54 / 2,036** (voting FLANN + RANSAC), ORB 75.8 / 83.2 / 615 / 258, ResNet-50 54.7 / 76.2 / 37 / 2,518, DINOv2 70.3 / 92.7 / 45 / 2,127, CLIP 77.4 / 92.7 / 37 / 2,157 (embeddings with SIFT re-rank of top-5, as configured). **A3 PASS** (SIFT meets both ≥ 65 top-1 and ≥ 85 top-5). The configured pipeline method stays DINOv2 (fixed before test).
+  *Ablations (C6, DINOv2, 656 crops, top-1/top-5):* aug+rerank 70.3/92.7; aug only 68.4/92.7; rerank only 68.3/91.8; neither 64.9/91.8 → augmentation +0.9 pp top-5 / +2–3 pp top-1, re-rank +1.9–3.4 pp top-1.
+  *A5, GT boxes (50 test shelves × injected variants):* violations detected **90.6%** (522/576 ✓ ≥ 80); false alarms **37.2%** (1,106/2,972 unchanged slots) → **GAP** (≤ 10). Gap analysis: every recognition error on an unchanged slot (top-1 70% for DINOv2 + open-set rejections) is reported as a misplaced/unknown product; the alignment itself adds none (C7: alignment_error 0). Fix: score slots with the SIFT/CLIP top-1 or require a margin before raising a violation.
+  *C7 (GT boxes, DINOv2):* 262 failures: unknown accepted 118, known rejected 58, same-category confusion 85, other-category 1 — the duplicate-gallery confusions are gone; top confusions are true near-identical variants (Milk/19→26, Tea/71→74).
+  Next: A5 with detector boxes + C7 with detector, locally with Kaggle v2 `best.pt`.
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
