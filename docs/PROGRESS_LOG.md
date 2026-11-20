@@ -79,6 +79,14 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
 
 - **2026-11-21 (run 3, stage: gallery fix — user decision "fix and re-run"):** `list_gallery` now skips `original/`/`originals/` folders → gallery **8,401 products** (8,350 official + 51 extra GP-180 products present in the shelves). Gallery splits regenerated (seed 437): known 6,721 `5d3155e8…`, unknown 1,680 `42323f7e…`; GP-180 val `5ba88c82…` / test `e12d6eb2…` **unchanged**. Committed (`cceaba0`) before re-tuning. All earlier local numbers (tune, A3, A4, ablations, A5-GT, C7) archived in `outputs/invalid_duplicate_gallery/` and are **invalid**; cached indices deleted. Re-run started: tune → A4 → A3 (5 methods, 656 crops) → ablations → A5 (GT) → C7 → report. Kaggle v2 (training, A1, A2) unaffected; its gallery-dependent outputs (A5-detector, C7, A6) will be recomputed with the fixed gallery.
 
+- **2026-11-21 02:30 (run 3, stage: Kaggle v2 results):** kernel v2 (Tesla T4, Python 3.13, torch 2.11.0+cu130, prebuilt pinned wheels → pip 0.5 min) **all steps OK** in 157 min. SKU-110K split hashes: train 3,000 `f286a0ba…`, val 588 `3390dd8f…`, test 500 `382adf49…` (committed); GP-180/gallery hashes matched the committed (pre-fix) ones.
+  *F1 training:* YOLOv8s, 12 epochs, imgsz 1024, 3,000 train images, **0.615 GPU-h** (C3 ≤ 2 ✓); Ultralytics val (SKU-110K val, 588 imgs): P 0.898, R 0.865, mAP50 0.925, mAP50-95 0.590.
+  *A1:* SKU-110K test (500 imgs, tiled inference, conf 0.25, max_det 600) **mAP@0.5 = 0.744 — GAP** (≥ 0.80). Gap analysis: the A1 protocol scores the deployed detector (conf ≥ 0.25 + tiling), which truncates the PR curve at the confidence threshold and adds tile-border duplicates; Ultralytics' own val (conf 0.001, untiled) gives 0.925 on val. 3,000 of 8,219 train images and 12 epochs (budget) also limit it. Metric code unchanged.
+  *A2:* GP-180 test recall@0.5 **77.6%** (509/656 boxes) — **GAP** (≥ 85). GP-180 shelves are 3264×2448 close-ups with few, large products; the detector is trained on dense SKU-110K shelves, so very large/partially cut packages at image borders are missed.
+  *A6 (old 10,545-product gallery, see below):* Tesla T4 **3.62 s/shelf** mean (p95 7.18, 100 runs) ✓ ≤ 5; Kaggle CPU (Xeon @ 2.00 GHz) 18.29 s (p95 31.41); add-SKU max 0.27 s (T4) / 0.83 s (CPU) ✓ ≤ 30 → **A6 PASS**. Gallery size affects only the k-NN search (≪ 1% of the time); not re-run (GPU budget).
+  *A5-detector / C7 from v2 used the duplicate gallery → superseded; recomputed locally with v2's `best.pt`.*
+  **GPU-hour tally: v1 0.42 + v2 2.62 = 3.04 h** (budget 3 h: ~2 min over; no further Kaggle GPU runs).
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
