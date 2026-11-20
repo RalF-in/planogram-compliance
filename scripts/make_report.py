@@ -81,7 +81,8 @@ def tables(R):
                r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrp{4.6cm}@{}}\toprule Cause & $n$ & Proposed fix \\ \midrule")
     from plano.errors import CAUSES, FIXES
     for c in CAUSES:
-        out.append(f"{c.replace('_', ' ')} & {g(c7, 'counts', c) if c7 else '--'} & {FIXES[c].replace('%', r'\%')} \\\\")
+        fix = FIXES[c].replace("%", "\\%")  # (no backslash inside f-string expressions: Python < 3.12)
+        out.append(f"{c.replace('_', ' ')} & {g(c7, 'counts', c) if c7 else '--'} & {fix} \\\\")
     out.append(r"\bottomrule\end{tabular}\end{table}")
     return "\n".join(out)
 

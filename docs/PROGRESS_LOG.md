@@ -70,6 +70,13 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
 
 - **2026-11-21 (run 3, stage: A3 — local Mac, GP-180 test, ALL 656 GT crops, full gallery 10,545 products):** top-1 / top-5 / ms per crop: **SIFT 63.4 / 83.1 / 119** (voting FLANN + RANSAC), ORB 60.1 / 73.0 / 828, ResNet-50 43.8 / 67.4 / 46, DINOv2 47.9 / 87.2 / 42, **CLIP 61.1 / 89.5 / 35** (embedding methods with SIFT geometric re-rank of the top-5, as configured). No `--max-crops`. **A3 = GAP**: best top-1 (SIFT 63.4) < 65; top-5 ≥ 85 is met by CLIP and DINOv2 but not by SIFT. Gap analysis: errors are dominated by near-identical variants within a product line (same design, different flavour/size), where global embeddings place the right product in the top-5 but not first; local features separate them better (higher top-1) but miss low-texture/blurred crops (lower top-5). The configured method stays DINOv2 (fixed before test; not changed).
 
+- **2026-11-21 ~01:30 (run 3, stage: ablations + A5 (GT boxes) + C7 local):**
+  *Ablations (C6, DINOv2, all 656 test crops, top-1/top-5):* aug+rerank 47.9/87.2; aug only 46.6/87.2; rerank only 46.2/84.1; neither 44.7/84.1 → gallery augmentation +3.0 pp top-5, geometric re-rank +1.2–1.5 pp top-1.
+  *A5, GT boxes (50 test shelves × 5 injected variants):* violations detected **92.0%** (528/574 ✓ ≥ 80) but false alarms **55.6%** (1,659/2,982 unchanged slots) → **GAP** (≤ 10). False alarms come from recognition errors (a correct slot whose crop is misrecognised is reported as misplaced/unknown).
+  *C7 (no detector):* 368 failures: unknown accepted 116, known rejected 50, same-category confusion 64, other-category 138.
+  **⚠ Data issue found by C7:** the top confusions are `Food/Tea/49 → Food/Tea/original/49` etc. The Drive copy of Grocery Products contains 21 `original/`/`originals/` sub-folders with **2,144 duplicate (higher-res) studio images of existing products**, not in the official `TrainingFiles.txt` (8,350 products). `list_gallery` indexed them as separate products (10,545). Effects: correct matches to a duplicate count as errors (A3, A5 false alarms) and **879 of the 2,109 held-out "unknown" products still have their duplicate in the gallery** (A4). No shelf annotation/planogram uses these folders. Fix requires regenerating the gallery splits (GP-180 val/test unchanged) and re-tuning on val → asked the user (protocol decision). Kaggle v2 (training, A1, A2) is unaffected.
+  `make_report.py` f-string fixed for Python < 3.12.
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
