@@ -21,28 +21,28 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
 ## Requirement tracker
 | Code | Item | Implemented | Measured |
 |---|---|---|---|
-| F1 | Detector + tiled inference | ✅ `detect.py`, `train_detector.py` | ⬜ |
-| F2 | Retrieval: local / CNN / ViT | ✅ `retrieval/` | ⬜ |
-| F3 | Open-set threshold + geometric re-rank | ✅ | ⬜ |
-| F4 | Rows, ordering, alignment, statuses, % | ✅ `shelf.py` (unit-tested) | ⬜ |
-| F5 | Violation injection | ✅ `inject.py` (unit-tested) | ⬜ |
-| F6 | Add-a-SKU command | ✅ `scripts/index.py add` | ⬜ |
-| F7 | Annotated image + JSON/CSV | ✅ `report.py`, `demo.py` | ⬜ |
-| A1 | SKU-110K mAP@0.5 ≥ 0.80 | — | ⬜ |
-| A2 | GP-180 recall@0.5 ≥ 85% | — | ⬜ |
-| A3 | top-1 ≥ 65%, top-5 ≥ 85% | — | ⬜ |
-| A4 | ≥ 70% unknown rejected, ≤ 5 pp drop | — | ⬜ |
-| A5 | ≥ 80% violations, ≤ 10% false alarms | synthetic only: 98.3% / 0.4% | ⬜ |
-| A6 | ≤ 5 s/shelf T4, CPU time, add-SKU ≤ 30 s | — | ⬜ |
-| C4 | Hashed splits before tuning | ✅ code | ⬜ commit |
-| C5 | Classical baseline | ✅ SIFT/ORB | ⬜ |
-| C6 | ≥ 2 ablations | ✅ aug on/off, rerank on/off | ⬜ |
-| C7 | ≥ 10 failure cases, grouped, 1 fix/group | ✅ `error_analysis.py`, `errors.py` (unit-tested, smoke-tested) | ⬜ |
-| C9 | Latency mean/p95 over 100 runs | ✅ `metrics.latency` | ⬜ |
+| F1 | Detector + tiled inference | ✅ `detect.py`, `train_detector.py` | ✅ YOLOv8s 0.615 GPU-h (Kaggle T4) |
+| F2 | Retrieval: local / CNN / ViT | ✅ `retrieval/` | ✅ A3 (5 methods) |
+| F3 | Open-set threshold + geometric re-rank | ✅ | ✅ thr 0.696 (val) |
+| F4 | Rows, ordering, alignment, statuses, % | ✅ `shelf.py` (unit-tested) | ✅ A5 |
+| F5 | Violation injection | ✅ `inject.py` (unit-tested) | ✅ A5 |
+| F6 | Add-a-SKU command | ✅ `scripts/index.py add` | ✅ add-SKU 0.27 s |
+| F7 | Annotated image + JSON/CSV | ✅ `report.py`, `demo.py` | ✅ demo |
+| A1 | SKU-110K mAP@0.5 ≥ 0.80 | — | gap 0.744 |
+| A2 | GP-180 recall@0.5 ≥ 85% | — | gap 77.6% |
+| A3 | top-1 ≥ 65%, top-5 ≥ 85% | — | **pass** SIFT 79.7/88.9 |
+| A4 | ≥ 70% unknown rejected, ≤ 5 pp drop | — | gap 31.4% / 2.7 pp |
+| A5 | ≥ 80% violations, ≤ 10% false alarms | synthetic only: 98.3% / 0.4% | gap GT 90.6/37.2, det 86.5/59.4 |
+| A6 | ≤ 5 s/shelf T4, CPU time, add-SKU ≤ 30 s | — | **pass** T4 3.62 s (p95 7.18), CPU 18.3 s, add 0.27 s |
+| C4 | Hashed splits before tuning | ✅ code | ✅ committed cceaba0 (gallery fix) |
+| C5 | Classical baseline | ✅ SIFT/ORB | ✅ SIFT/ORB in A3 |
+| C6 | ≥ 2 ablations | ✅ aug on/off, rerank on/off | ✅ 4 runs |
+| C7 | ≥ 10 failure cases, grouped, 1 fix/group | ✅ `error_analysis.py`, `errors.py` (unit-tested, smoke-tested) | ✅ 16 examples, 7 causes |
+| C9 | Latency mean/p95 over 100 runs | ✅ `metrics.latency` | ✅ 100 runs |
 | C10 | Repo, pinned reqs, configs, seeds, one command each | ✅ (GitHub push pending) | — |
 | C11 | Demo CLI + Gradio | ✅ | ⬜ rehearse |
-| C12 | IEEE report | 🟡 `report/main.tex` draft + `make_report.py` tables | ⬜ results text |
-| C13 | AI-usage log | 🟡 `docs/AI_USAGE_LOG.md` | — |
+| C12 | IEEE report | 🟡 `report/main.tex` draft + `make_report.py` tables | 🟡 tables generated; text to finish |
+| C13 | AI-usage log | 🟡 `docs/AI_USAGE_LOG.md` | 🟡 rows added |
 
 ## Log
 - **2026-11-19 (run 1, Claude):** Read brief (Project 5 only; Drive sheet shows Groups 2, 3 and 8 on P5). Checked reference repo laitalaj/cvpce for GP-180 csv and Tonioni planogram JSON formats. Wrote the full repo scaffold (~1,100 lines), 11 unit tests passing on CPU with synthetic shelves. Tuned alignment scores on synthetic data (swap handling). Dataset hosts (alessiotonioni.github.io, gist, S3) are blocked from the agent sandbox → data steps must run on Colab. Uploaded `planogram-compliance.zip` + `colab_runbook.ipynb` to Google Drive folder **MyDrive/CSE437** (account rafardin137@gmail.com; folder id 1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL). Next: human runs Colab cells 1–6.
@@ -100,6 +100,26 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
   *A5, detector boxes:* violations detected **86.5%** (498/576 ✓ ≥ 80); false alarms **59.4%** (1,765/2,972) → **GAP** (≤ 10). On top of the recognition errors seen with GT boxes (37.2%), missed boxes (A2 recall 77.6%) leave planogram slots empty and extra or split boxes add items that are not in the planogram; both are reported as violations.
   *C7 (detector, DINOv2, 50 test shelves):* 2,777 failures: false detection 2,367, missed detection 148, unknown accepted 118, known rejected 58, same-category confusion 85, other-category 1, alignment error 0; 16 examples saved in `outputs/failures/`. Main fix: GP-specific detector fine-tuning (large close-up packages) and NMS/tiling tuned on val, then the recognition fixes above.
   Kaggle A1/A2/A6 merged into `outputs/results.json` (`scripts/merge_kaggle.py`; gallery-dependent Kaggle entries not merged). `make_report.py` reads the Kaggle A6 keys.
+
+- **2026-11-21 05:00 (run 3, stage: FINAL — Part C):**
+  *Hardware:* local Apple M4 MacBook Air (10 cores, 16 GB, MPS) for tuning, A3, A4, A5 (GT + detector), ablations, C7; Kaggle Tesla T4 (kernel https://www.kaggle.com/code/roshaedaf/cse437-p5-gpu-run, private) for training, A1, A2, A6. **GPU-hours: v1 0.42 + v2 2.62 = 3.04 h** (budget 3 h, ~2 min over through the failed v1).
+  *Split hashes (sha256, seed 437):* gp180_val `5ba88c82…`, gp180_test `e12d6eb2…`, gallery_known `5d3155e8…` (6,721), gallery_unknown `42323f7e…` (1,680), sku110k_train `f286a0ba…` (3,000), sku110k_val `3390dd8f…` (588), sku110k_test `382adf49…` (500).
+
+  | Criterion | Result | Pass/gap | Ran on |
+  |---|---|---|---|
+  | A1 SKU-110K mAP@0.5 ≥ 0.80 | 0.744 (500 test imgs) | gap | Kaggle T4 |
+  | A2 GP-180 recall@0.5 ≥ 85% | 77.6% (509/656) | gap | Kaggle T4 |
+  | A3 top-1 ≥ 65 / top-5 ≥ 85 | SIFT 79.7 / 88.9 (656 crops; CLIP 77.4/92.7, DINOv2 70.3/92.7) | **pass** | local M4 |
+  | A4 unknown rejected ≥ 70% / drop ≤ 5 pp | 31.4% / 2.69 pp (thr 0.696 from val) | gap | local M4 |
+  | A5 violations ≥ 80% / false alarms ≤ 10%, GT boxes | 90.6% / 37.2% | gap | local M4 |
+  | A5 same, detector boxes | 86.5% / 59.4% | gap | local M4 (Kaggle weights) |
+  | A6 ≤ 5 s/shelf (T4), add-SKU ≤ 30 s | 3.62 s mean (p95 7.18); add-SKU 0.27 s | **pass** | Kaggle T4 |
+  | A6 CPU time (reported) | 18.29 s mean (p95 31.41) | — | Kaggle CPU Xeon 2.0 GHz |
+  | C3 training ≤ 2 GPU-h | 0.615 h, 12 epochs | **pass** | Kaggle T4 |
+  | C6 ablations | aug +2–3 pp top-1, re-rank +1.9–3.4 pp top-1 | done | local M4 |
+  | C7 failures | 2,777 (detector) / 262 (GT); 16 examples, fix per cause | done | local M4 |
+
+  Gap analyses: see the A1/A2 (Kaggle v2), A4 and A5 entries above. Handoff `build/handoff_2026-11-21.zip` (5.5 MB: splits, results.json, failures, sanity, thresholds, report, env locks, gist-fixed GP-180 annotations/planograms as text, this log) built; **Drive upload left to the user** — the Drive connector only takes inline base64, impractical for 5.5 MB, and no Drive sync client is installed.
 
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
