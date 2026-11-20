@@ -13,6 +13,7 @@ from __future__ import annotations
 import multiprocessing as mp
 import os
 import pickle
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -146,8 +147,15 @@ class LocalMatcher:
         if self._flann is None:
             self._build_global()
         workers = workers or os.cpu_count() or 1
-        if workers <= 1 or len(imgs) < 2 or "fork" not in mp.get_all_start_methods():
+        if workers <= 1 or len(imgs) < 2:
             return [self.query(i, topk=topk) for i in imgs]
+        if sys.platform == "darwin" or "fork" not in mp.get_all_start_methods():
+            # macOS: fork() after the ObjC/Swift runtime has started crashes the children
+            # ("may have been in progress in another thread when fork() was called"), so use threads;
+            # OpenCV releases the GIL inside detect/knnSearch/knnMatch/findHomography.
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(workers) as ex:
+                return list(ex.map(lambda i: self.query(i, topk=topk), imgs))
         _WORKER = self
         cv2.setNumThreads(1)
         try:
