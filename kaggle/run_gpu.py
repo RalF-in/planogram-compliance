@@ -96,6 +96,13 @@ def main():
            if l.strip() and not l.startswith("#") and not l.startswith(("torch==", "torchvision==", "gradio=="))]
     (W / "req_kaggle.txt").write_text("\n".join(req) + "\n")
     sh("pip", f"pip install -q -r {W/'req_kaggle.txt'}", fatal=True)
+    # numpy is pinned to 1.26.4 (requirements.txt); preinstalled packages built against numpy 2 must still
+    # import - if not, install numpy-1.x-compatible builds of them and check again (cheap, before any GPU work)
+    smoke = ('python -c "import numpy, scipy, cv2, torch, torchvision, ultralytics, open_clip, pandas, '
+             'matplotlib, yaml; print(numpy.__version__, torch.__version__, ultralytics.__version__)"')
+    if not sh("import_check", smoke):
+        sh("pip_compat", 'pip install -q "pandas==2.2.3" "matplotlib==3.9.2" "scikit-learn==1.5.2" numpy==1.26.4')
+        sh("import_check_2", smoke, fatal=True)
     import torch  # noqa: E402  (after pip)
     gpu = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "none"
     cpu = platform.processor() or "unknown"

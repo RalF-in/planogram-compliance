@@ -154,3 +154,30 @@ def test_error_causes():
     assert c["confused_other_category"] == 1 and c["missed_detection"] == 1 and c["false_detection"] == 1
     assert c["alignment_error"] == 0
     assert len(pick_examples(fs, 1)) == 3
+
+
+def _textured(rng, h=200, w=140, n=40):
+    im = np.zeros((h, w, 3), np.uint8)
+    for _ in range(n):
+        c = tuple(int(x) for x in rng.integers(0, 255, 3))
+        p = rng.integers(0, w, 2); q = p + rng.integers(5, 40, 2)
+        cv2.rectangle(im, tuple(int(x) for x in p), tuple(int(x) for x in q), c, -1)
+        cv2.circle(im, tuple(int(x) for x in rng.integers(0, w, 2)), int(rng.integers(3, 15)), c, 2)
+    return im
+
+
+def test_voting_matcher_ranks_right_product_first():
+    """Global FLANN index + ratio-test voting + RANSAC on a 30-product synthetic gallery (SIFT and ORB),
+    sequential and multiprocess queries agree."""
+    rng = np.random.default_rng(7)
+    gal = {f"p{k}": _textured(rng) for k in range(30)}
+    for kind in ("sift", "orb"):
+        m = LocalMatcher(kind)
+        for k, im in gal.items():
+            m.add(k, im)
+        targets = ["p3", "p17", "p29"]
+        qs = [augment(gal[t], 1, seed=11)[0] for t in targets]
+        seq = [m.query(q, 3) for q in qs]
+        assert [r[0][0] for r in seq] == targets, (kind, seq)
+        assert all(r[0][1] >= m.min_inliers for r in seq)
+        assert m.query_many(qs, 3, workers=2) == seq

@@ -108,7 +108,7 @@ class Recogniser:
     def topk(self, crops: list[np.ndarray], k: int | None = None) -> list[list[tuple[str, float]]]:
         k = k or self.cfg["retrieval"]["topk"]
         if self.method in LOCAL:
-            return [self.local.query(c, topk=k) for c in crops]
+            return self.local.query_many(crops, topk=k)
         res = self.index.search(self.embedder(crops), topk=max(k, self.cfg["retrieval"]["rerank"]["k"]))
         if self.local is not None:                     # geometric re-ranking of near-identical variants
             pos = {l: i for i, l in enumerate(self.local.labels)}

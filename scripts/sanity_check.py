@@ -28,6 +28,21 @@ def main():
     missing_img = [n for n in names
                    if not data.read_gp180_annotation(Path(P["gp180_ann"]) / f"{n}.csv", P["grozi"]).image_path.exists()]
     print(f"annotation files whose shelf image is missing: {missing_img}")
+    # provenance check: planogram slots vs annotated boxes on every shelf with both files
+    import collections, json
+    pairs = sorted(set(names) & {p.stem for p in Path(P["gp180_plano"]).glob("*.json")})
+    rows = []
+    for n in pairs:
+        an = data.read_gp180_annotation(Path(P["gp180_ann"]) / f"{n}.csv", P["grozi"])
+        pl = [l for r in data.read_tonioni_planogram(Path(P["gp180_plano"]) / f"{n}.json").rows for l in r]
+        ca, cp = collections.Counter(an.labels), collections.Counter(pl)
+        rows.append({"shelf": n, "boxes": len(an.labels), "slots": len(pl), "same_multiset": ca == cp,
+                     "only_in_annotation": sum((ca - cp).values()), "only_in_planogram": sum((cp - ca).values())})
+    diff = [r for r in rows if not r["same_multiset"]]
+    summary = {"pairs": len(pairs), "identical_label_multiset": len(pairs) - len(diff), "differing": diff}
+    (out / "gp180_consistency.json").write_text(json.dumps({"summary": summary, "shelves": rows}, indent=1))
+    print(f"planogram vs annotation: {summary['identical_label_multiset']}/{len(pairs)} identical; differing: "
+          f"{[(r['shelf'], r['boxes'], r['slots']) for r in diff]}")
     step = max(1, len(names) // a.n)
     for n in names[::step][: a.n]:
         ann = data.read_gp180_annotation(Path(P["gp180_ann"]) / f"{n}.csv", P["grozi"])

@@ -69,6 +69,16 @@ subset of the training split to stay within 2 GPU-hours (C3). For the open-set p
 20\% of gallery products is removed from the index; crops of these products must be rejected (A4).
 The open-set threshold and the alignment scores are chosen on the validation shelves only; every
 number in Section~\ref{sec:results} is on the test split (C8).
+\textbf{Deviation from brief (GP-180 source).} The official GP-180 download
+(vision.deis.unibo.it) was unreachable when the data were prepared (20 Nov 2026; no web-archive
+copy). We therefore used the original Tonioni annotation and planogram files that are bundled with
+the Grocery Products archive (\texttt{bb/}, \texttt{planos/}), translated their format without
+changing any box, label or graph link (\texttt{prepare\_gp180.py}), and applied the two published
+planogram fixes. This copy contains 123 annotated shelves, 122 of which also have a planogram; we
+could not compare this count against the official release. The planograms are the original files,
+not rebuilt from the annotations: on 118 of 122 shelves the planogram lists exactly the annotated
+products, and on four (one validation, two test, one unused) it differs. Box geometry was checked
+visually on three shelves. A5 remains valid because violations are injected into the planogram.
 \textbf{Violation injection (F5).} A seeded generator edits each test planogram with swaps,
 removals and insertions at a 10--20\% rate (5 variants per shelf), so the true violations are
 known; we report the fraction detected and the false-alarm rate on unchanged slots (A5).

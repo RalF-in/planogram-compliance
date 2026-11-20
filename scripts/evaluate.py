@@ -127,6 +127,20 @@ def a3(ctx, methods, max_crops=None):
     return r
 
 
+def merge_a3(old, new):
+    """Methods can be run in separate invocations (e.g. sift/orb, then embeddings) on the same crops."""
+    if not old or old.get("n_crops") != new["n_crops"] or old.get("max_crops") != new["max_crops"]:
+        return new
+    out = {**old, **new, "A3": {**old["A3"], **new["A3"]}}
+    if "A3_all_test_crops_embedding_methods" in old or "A3_all_test_crops_embedding_methods" in new:
+        out["A3_all_test_crops_embedding_methods"] = {**old.get("A3_all_test_crops_embedding_methods", {}),
+                                                     **new.get("A3_all_test_crops_embedding_methods", {})}
+    best = max(out["A3"], key=lambda m: out["A3"][m]["top1"])
+    out["best"] = best
+    out["pass"] = out["A3"][best]["top1"] >= 65 and out["A3"][best]["top5"] >= 85
+    return out
+
+
 def openset_scores(ctx, rec, names):
     crops, labels = ctx.gt_crops(names)
     res = rec.topk(crops)
@@ -231,7 +245,7 @@ def main():
         print(f"== {t}")
         if t == "a1": R[t] = a1(ctx)
         elif t == "a2": R[t] = a2(ctx)
-        elif t == "a3": R[t] = a3(ctx, a.methods, a.max_crops)
+        elif t == "a3": R[t] = merge_a3(R.get(t), a3(ctx, a.methods, a.max_crops))
         elif t == "tune": R[t] = tune(ctx, m)
         elif t == "a4": R[t] = a4(ctx, m)
         elif t == "a5": R[t] = {**R.get(t, {}), **a5_variants(ctx, m, a.gt_only)}
