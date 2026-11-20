@@ -1,19 +1,20 @@
 # Progress log — CSE437 P5 (deadline Thu 26 Nov 2026)
 
-Legend: ✅ done · 🟡 in progress · ⬜ to do · 👤 needs a human · 🤖 Claude can do it
+Legend: ✅ done · 🟡 in progress · ⬜ to do · 🔴 behind schedule · 👤 needs a human · 🤖 Claude can do it
 
-## Plan
+**Status 20 Nov:** code side is ahead (C7 script + report draft done early); data/GPU side is **1 day behind** —
+nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
+
+## Plan (re-planned 20 Nov to absorb the 1-day slip)
 | Day | Date | Work | Owner | Status |
 |---|---|---|---|---|
-| 1 | Thu 19 Nov | Break down brief, schedule, repo scaffold + unit tests | 🤖 | ✅ |
-| 1 | Thu 19 Nov | Colab set-up, download Grocery Products + SKU-110K, manual GP-180 download | 👤 | ⬜ |
-| 2 | Fri 20 Nov | `make_splits.py` (hash + commit), detector training ≤ 2 GPU-h | 👤 (Colab) | ⬜ |
-| 3 | Sat 21 Nov | A1, A2; A3 method comparison (SIFT/ORB/ResNet50/DINOv2/CLIP) | 👤 run · 🤖 debug | ⬜ |
-| 3 | Sat 21 Nov | Threshold tuning on val, A4 | 👤 run · 🤖 analyse | ⬜ |
-| 4 | Sun 22 Nov | A5 (GT boxes + detector), A6 GPU+CPU, ablations (C6) | 👤 run · 🤖 analyse | ⬜ |
-| 4 | Sun 22 Nov | Error-analysis script + ≥10 failure images grouped by cause (C7) | 🤖 script · 👤 run | ⬜ |
+| 1 | Thu 19 Nov | Break down brief, schedule, repo scaffold + unit tests, upload to Drive | 🤖 | ✅ |
+| 2 | Fri 20 Nov | C7 error-analysis script, report generator, IEEE draft (intro/related work/protocol/method) | 🤖 | ✅ |
+| 2 | **Fri 20 Nov** | **Colab set-up, download data (GP-180 manual), `make_splits.py`, detector training ≤ 2 GPU-h** | 👤 | 🔴 ⬜ |
+| 3 | Sat 21 Nov | A1, A2; A3 method comparison; threshold tuning on val; A4 | 👤 run · 🤖 debug | ⬜ |
+| 4 | Sun 22 Nov | A5 (GT + detector), A6 GPU+CPU, ablations (C6), `error_analysis.py` (C7), `make_report.py` | 👤 run · 🤖 analyse | ⬜ |
 | 5 | Mon 23 Nov | Gap fixes, Gradio demo, rehearse viva change (remove 2 SKUs, re-add, edit planogram, report < 15 min) | 👤 · 🤖 | ⬜ |
-| 6 | Tue 24 Nov | IEEE report draft 6–8 pp (from `outputs/results.json`) | 🤖 draft · 👤 review | ⬜ |
+| 6 | Tue 24 Nov | Fill results/discussion in IEEE report from `results.json`; failure-image captions | 🤖 draft · 👤 review | ⬜ |
 | 7 | Wed 25 Nov | Final review, AI-usage appendix, push GitHub repo, every member reads code | 👤 · 🤖 | ⬜ |
 | 8 | Thu 26 Nov | Submit | 👤 | ⬜ |
 
@@ -36,12 +37,21 @@ Legend: ✅ done · 🟡 in progress · ⬜ to do · 👤 needs a human · 🤖 
 | C4 | Hashed splits before tuning | ✅ code | ⬜ commit |
 | C5 | Classical baseline | ✅ SIFT/ORB | ⬜ |
 | C6 | ≥ 2 ablations | ✅ aug on/off, rerank on/off | ⬜ |
-| C7 | ≥ 10 failure cases | ⬜ script | ⬜ |
+| C7 | ≥ 10 failure cases, grouped, 1 fix/group | ✅ `error_analysis.py`, `errors.py` (unit-tested, smoke-tested) | ⬜ |
 | C9 | Latency mean/p95 over 100 runs | ✅ `metrics.latency` | ⬜ |
 | C10 | Repo, pinned reqs, configs, seeds, one command each | ✅ (GitHub push pending) | — |
 | C11 | Demo CLI + Gradio | ✅ | ⬜ rehearse |
-| C12 | IEEE report | ⬜ | — |
+| C12 | IEEE report | 🟡 `report/main.tex` draft + `make_report.py` tables | ⬜ results text |
 | C13 | AI-usage log | 🟡 `docs/AI_USAGE_LOG.md` | — |
 
 ## Log
-- **2026-11-19 (run 1, Claude):** Read brief (Project 5 only; Drive sheet shows Groups 2, 3 and 8 on P5). Checked reference repo laitalaj/cvpce for GP-180 csv and Tonioni planogram JSON formats. Wrote the full repo scaffold (~1,100 lines), 11 unit tests passing on CPU with synthetic shelves. Tuned alignment scores on synthetic data (swap handling). Dataset hosts (alessiotonioni.github.io, gist, S3) are blocked from the agent sandbox → data steps must run on Colab. Next: human runs Colab cells 1–6.
+- **2026-11-19 (run 1, Claude):** Read brief (Project 5 only; Drive sheet shows Groups 2, 3 and 8 on P5). Checked reference repo laitalaj/cvpce for GP-180 csv and Tonioni planogram JSON formats. Wrote the full repo scaffold (~1,100 lines), 11 unit tests passing on CPU with synthetic shelves. Tuned alignment scores on synthetic data (swap handling). Dataset hosts (alessiotonioni.github.io, gist, S3) are blocked from the agent sandbox → data steps must run on Colab. Uploaded `planogram-compliance.zip` + `colab_runbook.ipynb` to Google Drive folder **MyDrive/CSE437** (account rafardin137@gmail.com; folder id 1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL). Next: human runs Colab cells 1–6.
+- **2026-11-20 (run 2, Claude):** Checked Drive: no splits/, artifacts/ or outputs/ yet → Day-1 human steps not done (1-day slip, schedule compressed above). Did the next Claude-side work early:
+  (1) **C7** `src/plano/errors.py` + `scripts/error_analysis.py`: every test failure assigned to one of 7 causes (missed/false detection, unknown accepted, known rejected, same-/other-category confusion, alignment error), one proposed fix per cause, seeded pick of examples, panels (context | crop | predicted | true gallery image) + `montage.jpg` for the report; merged into `results.json` as `C7`. New unit test → **12/12 tests pass**; end-to-end smoke test on a synthetic mini-dataset (SIFT, no detector) produced panels and montage correctly.
+  (2) **C12** `scripts/make_report.py` (acceptance, A3, ablation, error tables + macros from `results.json`; `--` placeholders until runs exist) and `report/main.tex` IEEE draft: abstract, intro/industry context, related work (12 references), datasets & protocol, full method, ethics, limitations; results/discussion marked TODO. Test-compiled (IEEEtran.cls not in sandbox → compile on Overleaf).
+  (3) Runbook: added a RESUME cell (restores splits/artifacts/outputs from Drive after a disconnect) and C7 + report cells. README and AI-usage log updated. Commit `Add C7 error analysis, report generator and IEEE draft`. Re-uploaded zip + runbook to Drive.
+  No GitHub connector exists in the registry → GitHub push stays a 👤 step (Wed).
+
+## Links
+- Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
+- Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
