@@ -136,6 +136,8 @@ def list_gallery(grozi_root: Path) -> dict[str, Path]:
         rel = p.relative_to(root)
         if rel.parts and rel.parts[0] == "Background":
             continue  # 71 shelf / price-tag photos, not product studio images (dataset README)
+        if any(part.lower() in ("original", "originals") for part in rel.parts[:-1]):
+            continue  # duplicate high-res copies of existing products in some copies (not in TrainingFiles.txt)
         if p.suffix.lower() in {".jpg", ".jpeg", ".png"}:
             out[label_from_path(str(p.relative_to(root)))] = p
     return out

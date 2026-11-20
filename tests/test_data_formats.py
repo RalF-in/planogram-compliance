@@ -29,7 +29,8 @@ def test_shelf_image_name_fallback_and_gallery_excludes_background(tmp_path):
     ann.write_text("Food/Rice/17.jpg,1,2,3,4\n")
     a = read_gp180_annotation(ann, tmp_path)
     assert a.image_path == img_dir / "14.jpg" and a.labels == ["Food/Rice/17"]
-    for p in ("Training/Food/Rice/17.jpg", "Training/Background/1.jpg"):
+    for p in ("Training/Food/Rice/17.jpg", "Training/Background/1.jpg", "Training/Food/Rice/originals/17.jpg",
+              "Training/Food/Tea/Original/3.JPG"):
         (tmp_path / p).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / p).write_bytes(b"x")
     assert list(list_gallery(tmp_path)) == ["Food/Rice/17"]
