@@ -40,7 +40,7 @@ class Embedder:
             m.fc = torch.nn.Identity()
             self.model = m
         elif method == "dinov2":
-            self.model = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14")
+            self.model = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14", trust_repo=True, skip_validation=True)
         elif method == "clip":
             import open_clip
 
