@@ -33,3 +33,12 @@ def test_shelf_image_name_fallback_and_gallery_excludes_background(tmp_path):
         (tmp_path / p).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / p).write_bytes(b"x")
     assert list(list_gallery(tmp_path)) == ["Food/Rice/17"]
+
+
+def test_a5_gt_only_skips_detector(monkeypatch):
+    import evaluate
+    calls = []
+    monkeypatch.setattr(evaluate, "a5", lambda ctx, m, use_det: calls.append(use_det) or {"det": use_det})
+    assert evaluate.a5_variants(None, "dinov2", gt_only=True) == {"gt_boxes": {"det": False}}
+    assert calls == [False]
+    assert set(evaluate.a5_variants(None, "dinov2")) == {"gt_boxes", "detector"} and calls == [False, False, True]

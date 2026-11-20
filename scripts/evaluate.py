@@ -187,12 +187,21 @@ def ablations(ctx, method):
     return rows
 
 
+def a5_variants(ctx, method, gt_only=False):
+    """A5 with GT boxes and, unless gt_only (CPU machines without detector weights), with detector boxes."""
+    out = {"gt_boxes": a5(ctx, method, False)}
+    if not gt_only:
+        out["detector"] = a5(ctx, method, True)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/default.yaml")
     ap.add_argument("--task", default="all", choices=["all", "a1", "a2", "a3", "tune", "a4", "a5", "a6", "ablations"])
     ap.add_argument("--methods", nargs="+", default=["sift", "orb", "resnet50", "dinov2", "clip"])
     ap.add_argument("--hardware", default="Colab T4")
+    ap.add_argument("--gt-only", action="store_true", help="a5: ground-truth boxes only (no detector)")
     a = ap.parse_args()
     cfg = load_config(a.config); seed_everything(cfg["seed"])
     ctx = Ctx(cfg)
@@ -207,7 +216,7 @@ def main():
         elif t == "a3": R[t] = a3(ctx, a.methods)
         elif t == "tune": R[t] = tune(ctx, m)
         elif t == "a4": R[t] = a4(ctx, m)
-        elif t == "a5": R[t] = {"gt_boxes": a5(ctx, m, False), "detector": a5(ctx, m, True)}
+        elif t == "a5": R[t] = {**R.get(t, {}), **a5_variants(ctx, m, a.gt_only)}
         elif t == "a6": R[f"a6_{a.hardware}"] = R[t] = a6(ctx, m, a.hardware)
         elif t == "ablations": R[t] = ablations(ctx, m)
         print(json.dumps(R[t], indent=2, default=float))
