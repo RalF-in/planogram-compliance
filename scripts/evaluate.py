@@ -252,7 +252,14 @@ def main():
         elif t == "a6": R[f"a6_{a.hardware}"] = R[t] = a6(ctx, m, a.hardware)
         elif t == "ablations": R[t] = ablations(ctx, m)
         print(json.dumps(R[t], indent=2, default=float))
+        # merge into the file as it is NOW (several evaluate runs may share it), plus a per-task copy
+        changed = {k: R[k] for k in ([t, f"a6_{a.hardware}"] if t == "a6" else [t])}
+        disk = json.loads(out_f.read_text()) if out_f.exists() else {}
+        disk.update(changed); R = disk
         out_f.write_text(json.dumps(R, indent=2, default=float))
+        parts = out_f.parent / "results_parts"; parts.mkdir(exist_ok=True)
+        (parts / f"{t if t != 'a6' else 'a6_' + a.hardware.replace(' ', '_')}.json").write_text(
+            json.dumps(changed, indent=2, default=float))
 
 
 if __name__ == "__main__":
