@@ -164,6 +164,14 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
 
 - **21 Nov — team Results/Discussion text in the report.** `report/results_discussion.tex` and `docs/VIVA_RUNBOOK.md` copied from MyDrive/CSE437. In `main.tex`, the Results, Ablations and Error-analysis sections were replaced by `\input{results_discussion}`; the failure figure (`fig:fail`) stays in `main.tex`. The team's hard-coded acceptance, A3 and ablation tables were replaced by the generated ones (`tab:acc`, `tab:a3`, `tab:abl`, `tab:err`), and the references were renamed to match (`tab:acceptance`→`tab:acc`, `tab:ablation`→`tab:abl`, `tab:errors`→`tab:err`, `fig:failures`→`fig:fail`). The ablation rows come from results.json `ablations` (68.4 and 68.3). The v2 "--" were filled from the v2 test results in outputs/results.json. "About 6%" skipped images was corrected to the measured 12% (364/3,000).
 
+- **21 Nov — lead's closing items (no new tuning, no test-based choices).**
+  1. *Latency (C9/A6), final v2 pipeline, 100 runs after 5 warm-up:* T4 (logged in the v2 Kaggle run) **4.76 s mean / 7.19 s p95**. CPU, re-run on this Mac: **Apple M4, 10 CPU cores, CUDA/MPS hidden so the detector and CLIP both run on CPU (checked)**: **1.96 s mean / 2.79 s p95**, add-a-SKU 0.14 s. The CPU is faster than the Kaggle T4 host, probably because SIFT re-ranking and the inlier check are CPU-bound and the Kaggle Xeon is slow. Stored as `a6_CPU Apple M4 (10 cores, MacBook)` in outputs/results.json; `a6` stays the T4 result. The acceptance-table caption names the CPU hardware for v1 (Kaggle Xeon 2.0 GHz) and v2 (M4).
+  2. *C3 wording:* training 0.615 T4-h (within the 2 h detector limit and 3 h C3). The 4.08 T4-h of kernel time (0.42 failed + 2.62 v1 + 1.04 v2) is listed separately as mostly inference/evaluation.
+  3. *Ablation caption:* says the v1 DINOv2 recogniser is used, and that the v2 pipeline uses CLIP + SIFT re-rank.
+  4. *VIVA_RUNBOOK:* output goes to `outputs/` (or `--out`). The recogniser is CLIP + SIFT re-rank. The build step uses `--all-products`. The removal step uses `index.py remove --label`. All commands were checked with `--help`.
+  5. *PDF:* `tectonic report/main.tex` compiles with no errors and **5 pages, below the 6–8 required** (content decision for the team). Overfull boxes were fixed: the acceptance and error tables are now full width (`table*`), the A3 table uses footnotesize, and the AI-log table is narrower. Underfull warnings remain in the narrow AI-log columns. The AI-log "Verified by team" cells still show [TODO].
+  6. *Drive upload:* not done by Claude. The connector only accepts inline base64, which is impractical for a 0.96 MB PDF, so the user uploads report/main.pdf as CSE437_P5_report_draft.pdf.
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
