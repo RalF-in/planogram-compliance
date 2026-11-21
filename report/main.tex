@@ -231,20 +231,30 @@ non-compliance; we position it as an aid to auditors, and its known error rates
 
 \section{Limitations}
 One studio image per product limits robustness to new package designs and strong glare; a single
-global threshold trades unknown rejection against known accuracy for all categories at once; row
+global threshold (in v2, one cosine and one inlier threshold) trades unknown rejection against known
+accuracy for all categories at once, and the v2 thresholds chosen on validation cost 7.4 points of
+known accuracy on test instead of the 4.6 seen on validation; row
 grouping assumes roughly horizontal shelves; GP-180 contains only 50 test shelves from a few
 stores, so results may not transfer to other store layouts. GP-180 labels only gallery products, so
 detector precision on these shelves is underestimated. The GP-180 annotations come from the copy
 bundled with Grocery Products, not from the official release. The detector saw only 3{,}000
-training images, and A6 was timed before the gallery fix.
+training images, of which 364 (12.1\%; 66 of 588 validation images, 11.2\%) were skipped as corrupt
+JPEGs that could not be repaired on Kaggle's read-only input, and it was not retrained in v2. The v1 A6 time was measured before the gallery fix; v2 was
+re-timed on the T4 only, not on the CPU.
 
 \section{Conclusion}
 We built a planogram-compliance pipeline that recognises products from a single studio image and
 adds new products in under a second without retraining. Classical SIFT matching with RANSAC was the
-most accurate recogniser (79.7\% top-1), ahead of CLIP and DINOv2, because near-identical package
-variants are told apart by local detail. Violation detection meets its target, but false alarms,
-open-set rejection and detection recall on GP-180 do not. The common cause is a single global
-similarity score; a margin-based or geometrically verified score is the most promising next step.
+most accurate recogniser on its own (79.7\% top-1), ahead of CLIP and DINOv2, because near-identical
+package variants are told apart by local detail; the final pipeline combines the two, CLIP retrieval
+re-ranked by SIFT (79.1\% top-1 on validation), at a speed that meets A6. After the gap-fix round
+(v2), detection meets its targets (0.930 mAP@0.5 on SKU-110K, 91.5\% recall on GP-180), showing
+that the v1 detection gaps came from the evaluation settings, not the detector. Violation detection
+meets its target, but false alarms (34.4\% on ground-truth boxes) and open-set rejection (59.9\%
+at a 7.4-point drop) do not. With perfect recognition the false alarms fall to 7.5\%, so recognition
+errors are the common cause; the geometrically verified score raised unknown rejection from 31.4\%
+to 59.9\%, and per-category thresholds or a gallery with more than one image per product are the most
+promising next steps.
 
 \appendices
 \section{AI-usage log (C13)}
