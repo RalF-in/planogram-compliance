@@ -25,13 +25,16 @@ detector:
   epochs: 12
   batch: 8
   train_subset: 3000             # SKU-110K train images used (fits <= 2 GPU-hours)
-  conf: 0.25
+  conf: 0.05                     # E1.3, gp180_val: max recall@0.5 s.t. false det/shelf <= v1 (v1: 0.25)
   iou_nms: 0.5
   max_det: 600
-  tiling:
-    enabled: true
+  tiling:                        # pipeline tiling, E1.3 on gp180_val: off (v1: on, 1024)
+    enabled: false
     tile: 1024
     overlap: 0.2
+  eval:                          # A1 only (E1): AP needs the full PR curve; tiling chosen on SKU-110K val
+    conf: 0.001
+    tiling: {enabled: true, tile: 1024, overlap: 0.2}   # placeholder until the val sweep (E1.2)
 
 retrieval:
   method: dinov2                 # sift | orb | resnet50 | dinov2 | clip
@@ -49,6 +52,7 @@ retrieval:
     k: 5
 
 openset:
+  rule: cosine                   # E2, chosen on gp180_val: cosine (v1) | margin | inliers | cosine_or_inliers
   threshold: null                # chosen on validation by scripts/eval.py --tune-threshold
   target_known_drop_pp: 5.0
 

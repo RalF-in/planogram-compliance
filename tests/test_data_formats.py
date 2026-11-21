@@ -39,10 +39,13 @@ def test_shelf_image_name_fallback_and_gallery_excludes_background(tmp_path):
 def test_a5_gt_only_skips_detector(monkeypatch):
     import evaluate
     calls = []
-    monkeypatch.setattr(evaluate, "a5", lambda ctx, m, use_det: calls.append(use_det) or {"det": use_det})
-    assert evaluate.a5_variants(None, "dinov2", gt_only=True) == {"gt_boxes": {"det": False}}
-    assert calls == [False]
-    assert set(evaluate.a5_variants(None, "dinov2")) == {"gt_boxes", "detector"} and calls == [False, False, True]
+    monkeypatch.setattr(evaluate, "a5", lambda ctx, m, use_det, oracle=False:
+                        calls.append((use_det, oracle)) or {"det": use_det, "oracle": oracle})
+    out = evaluate.a5_variants(None, "dinov2", gt_only=True)
+    assert set(out) == {"gt_boxes", "gt_oracle"} and all(not use for use, _ in calls)
+    calls.clear()
+    assert set(evaluate.a5_variants(None, "dinov2")) == {"gt_boxes", "gt_oracle", "detector"}
+    assert (True, False) in calls
 
 
 def test_kaggle_config_differs_only_in_paths():

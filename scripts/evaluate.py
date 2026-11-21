@@ -60,13 +60,16 @@ def recogniser(ctx, method, products, aug=None, rerank=None):
     if rerank is not None: cfg["retrieval"]["rerank"]["enabled"] = rerank
     cfg["openset"]["threshold"] = None
     tag = f"{method}_aug{int(cfg['retrieval']['augment_gallery'])}_rr{int(cfg['retrieval']['rerank']['enabled'])}_{products}"
-    rec = Recogniser(cfg, method, index_dir=f"artifacts/eval_index/{tag}")
+    d = Path(f"artifacts/eval_index/{tag}")
+    if not d.exists() and "_rr0_" in tag and Path(str(d).replace("_rr0_", "_rr1_")).exists():
+        d = Path(str(d).replace("_rr0_", "_rr1_"))   # same embedding index; re-ranking is simply not used
+    rec = Recogniser(cfg, method, index_dir=str(d))
     try:
         rec.load()
     except (FileNotFoundError, OSError):
         keep = ctx.known if products == "known" else set(ctx.gallery)
         rec.build({k: v for k, v in ctx.gallery.items() if k in keep}); rec.save()
-    rec.threshold = None
+    rec.threshold = None; rec.rule_thr = None      # open-set off unless the caller loads it (rec.load_openset())
     return rec
 
 
@@ -80,12 +83,15 @@ def topk_acc(res, labels):
 def a1(ctx):
     sku = data.read_sku110k_csv(Path(ctx.cfg["paths"]["sku110k"]) / "annotations/annotations_test.csv")
     names = splits.read_split(Path(ctx.cfg["paths"]["splits"]) / "sku110k_test.txt")
+    from plano.detect import eval_cfg
+    ev = eval_cfg(ctx.cfg["detector"])
+    det = ctx.detector.with_cfg(conf=ev["conf"], tiling=ev["tiling"])   # E1: conf_eval + val-chosen tiling
     per = []
     for n in names:
-        b, s = ctx.detector(read_bgr(Path(ctx.cfg["paths"]["sku110k"]) / "images" / n))
+        b, s = det(read_bgr(Path(ctx.cfg["paths"]["sku110k"]) / "images" / n))
         per.append((sku[n]["boxes"], b, s))
     ap = average_precision(per, 0.5)
-    return {"A1_mAP50": ap, "n_images": len(names), "pass": ap >= 0.80}
+    return {"A1_mAP50": ap, "n_images": len(names), "conf": ev["conf"], "tiling": ev["tiling"], "pass": ap >= 0.80}
 
 
 def a2(ctx):
@@ -161,32 +167,58 @@ def tune(ctx, method):
 
 
 def a4(ctx, method):
-    thr = json.loads(Path(ctx.cfg["paths"]["thresholds"]).read_text())[method]
-    rec = recogniser(ctx, method, "known")
-    ks, kc, us = openset_scores(ctx, rec, ctx.test)
-    base = 100 * kc.mean(); after = 100 * (kc & (ks >= thr)).mean(); rej = 100 * (us < thr).mean()
-    return {"threshold": thr, "unknown_rejected_pct": rej, "known_top1_before": base, "known_top1_after": after,
-            "drop_pp": base - after, "n_unknown_crops": int(len(us)), "pass": rej >= 70 and base - after <= 5}
+    """Open-set on test with the rule + thresholds chosen on gp180_val (v1: cosine; E2: openset.rule)."""
+    from plano.openset import accept, openset_features
+    rec = recogniser(ctx, method, "known").load_openset()
+    rule = rec.rule
+    thr = {"t_cos": rec.threshold} if rule == "cosine" else rec.rule_thr
+    crops, labels = ctx.gt_crops(ctx.test)
+    res = rec.topk(crops)
+    F = openset_features(rec, crops, res) if rule != "cosine" else {"cos": np.array([r[0][1] if r else -1 for r in res])}
+    k = np.array([l in ctx.known for l in labels])
+    kc = np.array([bool(r) and r[0][0] == l for r, l in zip(res, labels)])[k]
+    ok = accept(rule, thr, F)
+    base = 100 * kc.mean(); after = 100 * (kc & ok[k]).mean(); rej = 100 * (~ok[~k]).mean()
+    return {"rule": rule, "thresholds": thr, "threshold": thr.get("t_cos"), "unknown_rejected_pct": rej,
+            "known_top1_before": base, "known_top1_after": after, "drop_pp": base - after,
+            "n_unknown_crops": int((~k).sum()), "pass": rej >= 70 and base - after <= 5}
 
 
-def a5(ctx, method, use_detector=False):
-    rec = recogniser(ctx, method, "all")
-    rec.threshold = json.loads(Path(ctx.cfg["paths"]["thresholds"]).read_text()).get(method)
+A5_EXCLUDE = ("s1_29", "s3_2")   # planogram differs from the shelf's GT label multiset (sanity check)
+
+
+def _a5_summary(rows, boxes):
+    agg = {k: sum(r[k] for r in rows) for k in ("violations", "detected", "unchanged", "false_alarms")}
+    dr = 100 * agg["detected"] / max(agg["violations"], 1); fa = 100 * agg["false_alarms"] / max(agg["unchanged"], 1)
+    return {**agg, "n_shelves": len(rows), "detection_pct": dr, "false_alarm_pct": fa, "boxes": boxes,
+            "pass": dr >= 80 and fa <= 10}
+
+
+def a5(ctx, method, use_detector=False, oracle=False):
+    """oracle=True: GT boxes + GT labels (perfect recognition) -> isolates alignment/scoring (E3.2).
+    Injection rates/seeds are identical across variants (same rng sequence over the same shelves)."""
+    rec = None if oracle else recogniser(ctx, method, "all").load_openset()
     I = ctx.cfg["inject"]; rng = np.random.default_rng(ctx.cfg["seed"])
-    agg = {"violations": 0, "detected": 0, "unchanged": 0, "false_alarms": 0}
+    per = {}
     for n in ctx.test:
         a, p = ctx.ann(n), ctx.plano(n)
         img = read_bgr(a.image_path)
         boxes = ctx.detector(img)[0] if use_detector else a.boxes
-        labels, _ = rec.recognise([crop(img, b) for b in boxes])
+        labels = list(a.labels) if oracle else rec.recognise([crop(img, b) for b in boxes])[0]
+        row = {"violations": 0, "detected": 0, "unchanged": 0, "false_alarms": 0}
         for v in range(I["n_variants"]):
             inj = inject(p, float(rng.uniform(I["rate_min"], I["rate_max"])), seed=zlib.crc32(f"{n}:{v}".encode()),
                          catalogue=sorted(ctx.gallery), ops=I["ops"])
             sc = score_injection(inj, check_compliance(inj.planogram, boxes, labels, ctx.cfg["shelf"]))
-            for k in agg: agg[k] += sc[k]
-    dr = 100 * agg["detected"] / max(agg["violations"], 1); fa = 100 * agg["false_alarms"] / max(agg["unchanged"], 1)
-    return {**agg, "detection_pct": dr, "false_alarm_pct": fa, "boxes": "detector" if use_detector else "gt",
-            "pass": dr >= 80 and fa <= 10}
+            for k in row: row[k] += sc[k]
+        per[n] = row
+    tag = "gt_oracle_labels" if oracle else ("detector" if use_detector else "gt")
+    out = _a5_summary(list(per.values()), tag)
+    out["excl_s1_29_s3_2"] = _a5_summary([r for n, r in per.items() if n not in A5_EXCLUDE], tag)
+    if not oracle:
+        out["rule"] = rec.rule
+    out["per_shelf"] = per
+    return out
 
 
 def a6(ctx, method, device_note):
@@ -219,7 +251,7 @@ def ablations(ctx, method):
 
 def a5_variants(ctx, method, gt_only=False):
     """A5 with GT boxes and, unless gt_only (CPU machines without detector weights), with detector boxes."""
-    out = {"gt_boxes": a5(ctx, method, False)}
+    out = {"gt_boxes": a5(ctx, method, False), "gt_oracle": a5(ctx, method, False, oracle=True)}
     if not gt_only:
         out["detector"] = a5(ctx, method, True)
     return out

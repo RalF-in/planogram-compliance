@@ -121,6 +121,10 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
 
   Gap analyses: see the A1/A2 (Kaggle v2), A4 and A5 entries above. Handoff `build/handoff_2026-11-21.zip` (5.5 MB: splits, results.json, failures, sanity, thresholds, report, env locks, gist-fixed GP-180 annotations/planograms as text, this log) built; **Drive upload left to the user** — the Drive connector only takes inline base64, impractical for 5.5 MB, and no Drive sync client is installed.
 
+- **2026-11-21 (run 4 = v2 gap-fix round, docs/CLAUDE_CODE_PROMPT_FIXES.md; stage: setup + E1.3):** v1 numbers frozen in `outputs/results_v1.json` (+ `artifacts/thresholds_v1.json`, `outputs/failures_v1/`). Code: `detector.eval` (A1 only: conf 0.001 + its own tiling), `Detector.with_cfg`, `scripts/select_v2.py` (all v2 choices on val), `plano/openset.py` (E2 rules + tuner, 4 unit tests), A5 now reports all 50 shelves and the 48 without s1_29/s3_2 plus a GT-label oracle.
+  *E1.3 — pipeline detector on gp180_val (20 shelves, 230 GT boxes), Kaggle v2 `best.pt`, local Mac:* recall@0.5 / false detections per shelf: v1 (tile 1024, conf 0.25) **77.8% / 54.0**; tiling off conf 0.25: 77.8 / 9.9; tiling off conf 0.05: **93.9 / 29.8**; tile 2048 conf 0.05: 93.5 / 83.6 (full grid in `outputs/select/det_gp.json`). Tiling never adds recall on GP-180 close-ups — it only adds split/duplicate boxes (the C7 false detections). Rule (max recall s.t. false det/shelf ≤ v1) → **tiling off, conf 0.05** in `configs/`. Note: conf is at the bottom of the prescribed grid (0.05–0.4).
+  *Limitation for the report (E1.5):* measured from the v2 kernel log (unique file names): **364 / 3,000 train images (12.1%) and 66 / 588 val images (11.2%)** were skipped in training/validation (the review estimated ~6%) ("Read-only file system": Ultralytics tried to re-save corrupt JPEGs inside the read-only symlinked Kaggle input). No retraining.
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
