@@ -129,6 +129,15 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
 
 - **2026-11-21 (run 4, stage: E2 — open-set rule on gp180_val, CLIP + SIFT re-rank, known-products gallery, local Mac):** 174 known / 56 unknown val crops, objective as v1 (max unknown rejection, known top-1 drop ≤ 5 pp): (i) cosine 33.9% at 3.4 pp (t 0.665); (ii) margin top-1 − top-2 26.8% at 3.4 pp; (iii) SIFT RANSAC inliers vs the top-1 gallery image 46.4% at 4.6 pp (t 21); **(iv) reject if cos < 0.576 OR inliers < 21: 50.0% at 4.6 pp** → chosen: `openset.rule: cosine_or_inliers`, thresholds in `artifacts/thresholds.json` (`clip:cosine_or_inliers`; v1 `dinov2` key kept). Even the best rule reaches 50% on val, so A4 ≥ 70% is not expected on test. Unit tests: `tests/test_openset.py`.
 
+- **2026-11-21 (run 4, stage: A4 v2 on test — once, local Mac):** CLIP + SIFT re-rank, rule `cosine_or_inliers` (t_cos 0.576, t_inl 21, from val): unknown rejected **59.9%** (172 unknown crops; v1 31.4%), known top-1 77.9% → 70.5%, drop **7.4 pp** → **GAP** on both (≥ 70%, ≤ 5 pp). Gap analysis: on val the same rule rejected 50.0% at 4.6 pp — the val set has only 174 known / 56 unknown crops, so the inlier threshold (21) sits close to many test knowns' inlier counts (low-texture or blurred shelf crops), and the drop overshoots on test; a larger val set or a smoother rule (e.g. logistic fit on both scores) would reduce this variance. Not re-tuned (protocol).
+
+- **2026-11-21 (run 4, stage: E3 — A5 v2 + C7 v2 on test, once, local Mac; CLIP + SIFT re-rank, rule cosine_or_inliers, detector conf 0.05 / no tiling, Kaggle v2 `best.pt`):** violations found / false alarms, all 50 shelves (48 without s1_29, s3_2):
+  *Oracle, GT boxes + GT labels (E3.2):* **95.1 / 7.5 — pass** (95.5 / 3.9). The alignment/scoring stage alone meets A5; the two shelves whose planogram differs from the shelf (sanity check) account for 117 of the 224 oracle false alarms.
+  *GT boxes, v2 recogniser:* 92.5 / **34.4** (92.6 / 30.2) — GAP (v1: 90.6 / 37.2; v1 on 48 shelves not computed in v1).
+  *Detector boxes, v2:* 85.2 / **43.8** (84.8 / 41.2) — GAP (v1: 86.5 / 59.4).
+  Gap analysis: since the oracle passes, every remaining false alarm comes from recognition (CLIP top-1 ≈ 78% on known crops + open-set rejections of correct products) and, with the detector, from extra/missing boxes. A5 ≤ 10% needs recognition top-1 well above 90% on shelf crops.
+  *C7 v2 (detector, 50 shelves):* 1,710 failures (v1 2,777): false detection 1,441 (v1 2,367), missed detection 57 (v1 148), unknown accepted 69 (v1 118), known rejected 95 (v1 58), same-category 47 (v1 85), other-category 1, alignment 0; 16 examples in `outputs/failures/` (v1 kept in `outputs/failures_v1/`).
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
