@@ -24,7 +24,10 @@ GP-180 test shelves the best retrieval method (\bestMethod) reaches \bestTopOne\
 ground-truth crops. The detector reaches 0.744 mAP@0.5 on SKU-110K and 77.6\% recall on GP-180;
 90.6\% of injected planogram violations are found, but recognition errors cause 37.2\% false
 alarms and only 31.4\% of unknown products are rejected. A shelf is processed in 3.6\,s on a T4
-GPU. New products are
+GPU. After a gap-fix round in which every setting was re-chosen on validation data only (v2), the
+detector reaches 0.930 mAP@0.5 and 91.5\% recall, 59.9\% of unknown products are rejected (at a
+7.4-point drop), and false alarms fall to 34.4\% (ground-truth boxes) and 43.8\% (detected boxes);
+with perfect recognition the alignment stage alone stays at 7.5\%. New products are
 added with a single indexing command and no retraining.
 \end{abstract}
 
