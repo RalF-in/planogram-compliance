@@ -1,7 +1,7 @@
 {
   "id": "roshaedaf/cse437-p5-gpu-run",
   "title": "cse437-p5-gpu-run",
-  "code_file": "run_gpu.py",
+  "code_file": "run_gpu_v2.py",
   "language": "python",
   "kernel_type": "script",
   "is_private": true,

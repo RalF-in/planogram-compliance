@@ -8,6 +8,7 @@ OUT=build/kaggle_code; rm -rf "$OUT"; mkdir -p "$OUT/repo"
 git archive HEAD | tar -x -C "$OUT/repo"
 mkdir -p "$OUT/repo/local"
 cp outputs/results.json artifacts/thresholds.json "$OUT/repo/local/"
+[ -f artifacts/detector/best.pt ] && cp artifacts/detector/best.pt "$OUT/repo/local/"
 cat > "$OUT/dataset-metadata.json" <<JSON
 {"title": "cse437-p5-code", "id": "$USER_SLUG/cse437-p5-code", "licenses": [{"name": "other"}]}
 JSON

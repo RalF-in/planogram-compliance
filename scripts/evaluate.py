@@ -222,7 +222,7 @@ def a5(ctx, method, use_detector=False, oracle=False):
 
 
 def a6(ctx, method, device_note):
-    pipe = ShelfPipeline(ctx.cfg, ctx.detector, recogniser(ctx, method, "all"))
+    pipe = ShelfPipeline(ctx.cfg, ctx.detector, recogniser(ctx, method, "all").load_openset())   # deployed: rule on
     items = [(read_bgr(ctx.ann(n).image_path), ctx.plano(n)) for n in ctx.test[:20]]
     sync = None
     try:

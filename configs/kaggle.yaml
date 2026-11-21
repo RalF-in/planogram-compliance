@@ -39,7 +39,7 @@ detector:
     tiling: {enabled: true, tile: 1024, overlap: 0.2}   # placeholder until the val sweep (E1.2)
 
 retrieval:
-  method: dinov2                 # sift | orb | resnet50 | dinov2 | clip
+  method: clip                   # E4, chosen on gp180_val top-1 (v1: dinov2); sift | orb | resnet50 | dinov2 | clip
   topk: 5
   augment_gallery: true
   n_augment: 6
@@ -54,7 +54,7 @@ retrieval:
     k: 5
 
 openset:
-  rule: cosine                   # E2, chosen on gp180_val: cosine (v1) | margin | inliers | cosine_or_inliers
+  rule: cosine_or_inliers        # E2, chosen on gp180_val: cosine (v1) | margin | inliers | cosine_or_inliers
   threshold: null                # chosen on validation by scripts/eval.py --tune-threshold
   target_known_drop_pp: 5.0
 
