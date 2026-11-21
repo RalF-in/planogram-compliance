@@ -1,0 +1,102 @@
+% =====================================================================
+% Results + Discussion for report/main.tex  (drafted 21 Nov 2026, Claude)
+% Included in main.tex with \input{results_discussion}.
+% v1 numbers = handoff_2026-11-21 (test split, run once).
+% v2 numbers = gap-fix round E1-E4, filled from outputs/results.json (v2 test only).
+% Tables come from scripts/make_report.py (report/tables.tex: tab:acc, tab:a3,
+% tab:abl, tab:err); the failure figure (fig:fail) stays in main.tex.
+% =====================================================================
+
+\section{Results}
+\label{sec:results}
+
+All numbers in this section are measured once on the committed test
+splits (C4, commit \texttt{b3c1890}); thresholds and parameters were
+chosen on \texttt{gp180\_val} or the SKU-110K validation split only.
+Version~1 (v1) is the pipeline as fixed before testing. Version~2 (v2)
+changes only inference settings and the open-set rule, chosen again on
+validation data after a diagnosis of the v1 gaps
+(Section~\ref{sec:discussion}); both are reported so that no test-set
+tuning is hidden.
+
+\input{tables}
+
+\subsection{Acceptance criteria}
+Table~\ref{tab:acc} summarises the criteria. In v1, A3 and A6
+pass; A1, A2, A4 and A5 miss their targets. In v2, A1 and A2 also pass;
+A5 passes only with perfect recognition (oracle), and A4 and A5 remain gaps. The detector was trained for
+0.615 GPU-hours on a Kaggle T4, inside both the 2-hour detector limit and
+the 3-hour C3 budget. Latency (C9) is the mean and 95th percentile over
+100 shelf images after warm-up, excluding model loading. A6 was measured
+on a Kaggle T4, the same GPU model as the Colab T4 named in the brief.
+
+\subsection{Recognition (A3) and classical baseline (C5)}
+Table~\ref{tab:a3} compares the five recognisers on the same 656 crops.
+The classical SIFT baseline has the best top-1 accuracy (79.7\%), and the
+two ViT models have the best top-5 accuracy (92.7\%). Local features
+match printed text and logos on near-identical package variants well,
+while global embeddings rank the correct product highly but confuse
+variants of the same brand. ResNet-50 features transfer worst from
+studio images to shelf crops. The pipeline recogniser (DINOv2) was fixed
+before testing; any change for v2 was selected on validation crops only
+(E4), not from this table: CLIP with SIFT re-ranking (79.1\% top-1 on
+validation crops) replaced DINOv2.
+
+\subsection{Ablations (C6)}
+Synthetic augmentation of the single studio image (blur, colour jitter,
+perspective, glare) together with geometric re-ranking raises top-1 by
+5.4 points (Table~\ref{tab:abl}).
+
+\subsection{Error analysis (C7)}
+We assigned every test failure to one of seven causes and show 16
+examples in Fig.~\ref{fig:fail}. False detections dominate (2,367
+boxes on the test shelves), followed by recognition confusions between
+variants of the same product line and unknown products accepted as
+known. Table~\ref{tab:err} lists the count and one proposed fix per
+cause.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{Detection (A1, A2).} During training, the SKU-110K validation
+mAP@0.5 reported by Ultralytics was 0.925, but our evaluation on test
+gave 0.744. Two causes in the evaluation path explain most of this gap.
+First, v1 computed AP at a confidence threshold of 0.25, which cuts off
+the low-confidence part of the precision--recall curve. Second, tiled
+inference fed native-resolution tiles to a model trained on whole images
+resized to 1024 pixels, so products appeared two to three times larger
+than in training, and merging tiles with the global pass produced split
+and duplicate boxes. This is consistent with the large number of false
+detections in C7. In v2 the AP threshold is 0.001 and the tiling setting
+and deployment confidence were chosen on validation data, giving 0.930
+mAP@0.5 and 91.5\% recall (both pass). About 12\% of SKU-110K training images
+(364 of 3{,}000) were skipped
+during training because of a read-only input file system; we did not
+retrain.
+
+\textbf{Open-set rejection (A4).} A single cosine threshold on the top-1
+similarity rejects only 31.4\% of unknown products on test (27\% on
+validation) at the allowed accuracy drop. Unknown products in GP-180 are
+often variants of known ones, so their nearest gallery image is very
+similar. In v2 we compared the top-1 score, the margin to the
+second-ranked product, the number of SIFT RANSAC inliers, and a
+combination, all on validation data; the selected rule (reject if the top-1 cosine similarity is below 0.576
+or fewer than 21 SIFT inliers support the top-1 match) rejects 59.9\%
+of unknowns at a 7.4 point drop.
+
+\textbf{Compliance (A5).} Injected violations are found at a high rate
+(90.6\% with ground-truth boxes), but 37.2\% of unchanged slots are
+flagged. An oracle run with ground-truth boxes and labels gives 7.5\% false
+alarms, so most false alarms come from recognition errors rather than
+from row grouping or alignment. Two test shelves (s1\_29, s3\_2) have a
+planogram whose label set differs from the shelf; on the remaining 48
+shelves the false-alarm rate is 3.9\% with the oracle (30.2\% with v2
+recognition on ground-truth boxes). With detected boxes, missed and
+duplicate detections add further false alarms (59.4\%; 43.8\% in v2).
+
+\textbf{Speed (A6).} The mean time per shelf on a T4 (3.62~s) meets the
+target, but the 95th percentile (7.18~s) does not; the slowest shelves are
+the densest ones, where tiling and per-crop re-ranking dominate. Adding a
+new SKU takes 0.27~s because only one image is embedded and appended to
+the index. The v2 pipeline takes 4.76~s per shelf on the T4 (p95
+7.19~s), slower because of more boxes and the per-crop inlier check.
