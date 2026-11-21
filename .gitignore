@@ -9,3 +9,7 @@ __pycache__/
 .DS_Store
 *.zip
 build/
+
+# compiled report (embeds dataset images; shared via Drive, not git)
+report/*.pdf
+report/*.log

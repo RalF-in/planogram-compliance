@@ -71,10 +71,12 @@ README; all three are restricted to research or non-commercial use and no images
 \texttt{make\_splits.py}, hashed with SHA-256 and committed before any tuning. GP-180 shelves with
 both an annotation and a planogram are split into 20 validation and 50 test shelves. A1 uses a
 seeded 500-image subset of the official SKU-110K test split; the detector is trained on a 3{,}000-image
-subset of the training split to stay within 2 GPU-hours (C3); training took 0.62 GPU-hours.
-All GPU work ran on a Kaggle Tesla T4 (the brief allows Colab or Kaggle; same GPU class). Two
-kernel runs, one of which failed, used 3.04 GPU-hours in total, about 2 minutes over the 3-hour
-budget of C3; we report this rather than drop the run. For the open-set protocol, a seeded
+subset of the training split. Training took 0.615 T4 GPU-hours, within the 2-hour detector limit
+and the 3-hour training budget of C3. All GPU work ran on a Kaggle Tesla T4 (the brief allows Colab
+or Kaggle; same GPU class). Inference and evaluation are listed separately because they are not
+training: all three Kaggle kernel runs together used 4.08 T4-hours (0.42\,h for a failed run,
+2.62\,h for v1 training and evaluation, 1.04\,h for the v2 evaluation), of which only the
+0.615\,h above was training. For the open-set protocol, a seeded
 20\% of gallery products is removed from the index; crops of these products must be rejected (A4).
 The open-set threshold and the alignment scores are chosen on the validation shelves only; every
 number in Section~\ref{sec:results} is on the test split (C8).
@@ -174,7 +176,7 @@ promising next steps.
 \appendices
 \section{AI-usage log (C13)}
 \footnotesize
-\begin{tabular}{@{}p{1.2cm}p{2.3cm}p{2.3cm}p{1.6cm}@{}}\toprule
+\begin{tabular}{@{}p{1.2cm}p{2.2cm}p{2.2cm}p{1.6cm}@{}}\toprule
 Date & Delegated & Failed / changed & Verified by team \\ \midrule
 19 Nov & Breakdown, schedule, full code scaffold, unit tests, Colab runbook (Claude). &
 Alignment scores flagged one of two swapped slots; Python \texttt{hash()} seeds not reproducible; data hosts unreachable from the agent. Fixed. & \todo{} \\

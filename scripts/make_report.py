@@ -64,27 +64,33 @@ def tables(R, R1=None):
     out = []
     v2 = acc_rows(R)
     v1 = acc_rows(R1) if R1 else None
+    cpu_hw = lambda D: next((v.get("hardware") for k, v in (D or {}).items() if k.startswith("a6_") and "CPU" in k), None)  # noqa: E731
+    hw = "; ".join(f"{n} {h}" for n, h in (("v1", cpu_hw(R1)), ("v2", cpu_hw(R))) if h)
+    hw = (" CPU times: " + hw.replace("Kaggle CPU Intel(R) Xeon(R) CPU @ 2.00GHz", "Kaggle Intel Xeon 2.0 GHz")
+          .replace("CPU Apple M4", "Apple M4 CPU") + ".") if hw else ""
     if v1:
-        out.append(r"\begin{table}[t]\centering\caption{Acceptance criteria on the GP-180 / SKU-110K \emph{test} "
-                   r"splits: v1 and v2 (gap-fix round; every v2 setting chosen on validation data).}"
+        out.append(r"\begin{table*}[t]\centering\caption{Acceptance criteria on the GP-180 / SKU-110K \emph{test} "
+                   r"splits: v1 and v2 (gap-fix round; every v2 setting chosen on validation data). Latency: mean and "
+                   r"95th percentile over 100 runs after 5 warm-up runs." + hw + "}"
                    r"\label{tab:acc}\footnotesize\begin{tabular}{@{}llrrl@{}}\toprule Code & Criterion & v1 & v2 & \\ \midrule")
         out += [f"{c} & {t} & {r1} & {r2} & {o2} \\\\" for (c, t, r1, _), (_, _, r2, o2) in zip(v1, v2)]
     else:
         out.append(r"\begin{table}[t]\centering\caption{Acceptance criteria on the GP-180 / SKU-110K \emph{test} splits.}"
                    r"\label{tab:acc}\small\begin{tabular}{@{}llrl@{}}\toprule Code & Criterion & Result & \\ \midrule")
         out += [" & ".join(r) + r" \\" for r in v2]
-    out.append(r"\bottomrule\end{tabular}\end{table}")
+    out.append(r"\bottomrule\end{tabular}\end{table" + ("*}" if v1 else "}"))
     # ---- method comparison (A3, C5)
     names = {"sift": "SIFT+RANSAC (classical)", "orb": "ORB+RANSAC (classical)", "resnet50": "ResNet-50 (CNN)",
              "dinov2": "DINOv2 ViT-S/14", "clip": "CLIP ViT-B/32"}
     out.append(r"\begin{table}[t]\centering\caption{Recognition on GT crops of GP-180 test shelves (A3, C5).}"
-               r"\label{tab:a3}\small\begin{tabular}{@{}lrrrr@{}}\toprule Method & top-1 & top-5 & ms/crop & MB \\ \midrule")
+               r"\label{tab:a3}\footnotesize\begin{tabular}{@{}lrrrr@{}}\toprule Method & top-1 & top-5 & ms/crop & MB \\ \midrule")
     for m, d in (g(a3, "A3") or {k: {} for k in names}).items():
         out.append(f"{names.get(m, m)} & {f(d.get('top1'))} & {f(d.get('top5'))} & "
                    f"{f(d.get('latency_ms_per_crop'))} & {f(d.get('index_MB'))} \\\\")
     out.append(r"\bottomrule\end{tabular}\end{table}")
     # ---- ablations (C6)
-    out.append(r"\begin{table}[t]\centering\caption{Ablations on GT crops, test split (C6).}"
+    out.append(r"\begin{table}[t]\centering\caption{Ablations on GT crops, test split (C6), with the v1 DINOv2 recogniser; "
+               r"the v2 pipeline uses CLIP with SIFT re-ranking.}"
                r"\label{tab:abl}\small\begin{tabular}{@{}ccrr@{}}\toprule Gallery aug. & Geom. re-rank & top-1 & top-5 \\ \midrule")
     abl = R.get("ablations") or [{"augment": a, "rerank": r} for a in (True, False) for r in (True, False)]
     for d in abl:
@@ -96,8 +102,8 @@ def tables(R, R1=None):
     c71 = (R1 or {}).get("C7", {})
     from plano.errors import CAUSES, FIXES
     if c71:
-        out.append(r"\begin{table}[t]\centering\caption{Failures on test shelves by cause (v1 and v2), with the proposed fix (C7).}"
-                   r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrrp{4.0cm}@{}}\toprule Cause & v1 & v2 & Proposed fix \\ \midrule")
+        out.append(r"\begin{table*}[t]\centering\caption{Failures on test shelves by cause (v1 and v2), with the proposed fix (C7).}"
+                   r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrrp{11cm}@{}}\toprule Cause & v1 & v2 & Proposed fix \\ \midrule")
     else:
         out.append(r"\begin{table}[t]\centering\caption{Failures on test shelves by cause, with the proposed fix (C7).}"
                    r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrp{4.6cm}@{}}\toprule Cause & $n$ & Proposed fix \\ \midrule")
@@ -106,7 +112,7 @@ def tables(R, R1=None):
         v2 = g(c7, 'counts', c) if c7 else '--'
         cols = f"{g(c71, 'counts', c)} & {v2}" if c71 else f"{v2}"
         out.append(f"{c.replace('_', ' ')} & {cols} & {fix} \\\\")
-    out.append(r"\bottomrule\end{tabular}\end{table}")
+    out.append(r"\bottomrule\end{tabular}\end{table" + ("*}" if c71 else "}"))
     return "\n".join(out)
 
 
