@@ -34,13 +34,28 @@ def tiles(h: int, w: int, tile: int, overlap: float):
             yield max(0, x), max(0, y)
 
 
-class Detector:
-    def __init__(self, weights: str, cfg: dict, device: str | None = None):
-        from ultralytics import YOLO
+def eval_cfg(cfg: dict) -> dict:
+    """Detector settings for AP evaluation (A1): `detector.eval` overrides (conf ~0.001 so the PR curve
+    is not truncated; tiling chosen on SKU-110K val). The deployed pipeline keeps `detector.conf`/`tiling`."""
+    c = {**cfg}
+    ev = cfg.get("eval") or {}
+    if "conf" in ev: c["conf"] = ev["conf"]
+    if "tiling" in ev: c["tiling"] = ev["tiling"]
+    return c
 
-        self.model = YOLO(weights)
+
+class Detector:
+    def __init__(self, weights: str, cfg: dict, device: str | None = None, model=None):
+        if model is None:
+            from ultralytics import YOLO
+            model = YOLO(weights)
+        self.model = model
         self.cfg = cfg
         self.device = device
+
+    def with_cfg(self, **over) -> "Detector":
+        """Same weights (no reload), different inference settings."""
+        return Detector(None, {**self.cfg, **over}, self.device, model=self.model)
 
     def _predict(self, img):
         c = self.cfg

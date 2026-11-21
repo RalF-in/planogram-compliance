@@ -7,7 +7,7 @@ annotated image + JSON/CSV compliance report (F7). New products are added with o
 ## One command each (C10)
 | Step | Command |
 |---|---|
-| Data | `bash scripts/download_data.sh` (GP-180 is a manual download, see script) |
+| Data | `bash scripts/download_data.sh`, then `python scripts/prepare_gp180.py` (GP-180, see deviation note) |
 | Splits (+SHA-256) | `python scripts/make_splits.py` |
 | Train detector | `python scripts/train_detector.py` |
 | Build index | `python scripts/index.py build --method dinov2` |
@@ -44,6 +44,20 @@ src/plano/metrics.py   AP@0.5, recall@IoU, latency mean/p95                    (
 | SKU-110K (Goldman et al. 2019) | https://github.com/eg4000/SKU110K_CVPR19 | SKU110K_fixed | YYYY-MM-DD | academic/non-commercial |
 
 Dataset images are **not** committed (C14); `data/` is git-ignored.
+
+**Deviation from brief (GP-180 source).** The official GP-180 zip (vision.deis.unibo.it) was unreachable
+on 2026-11-20 (no Wayback copy). `scripts/prepare_gp180.py` builds `data/Planogram_Dataset/` from the
+original Tonioni files bundled in the Grocery Products Drive archive (`bb/sX_Y.csv` = 4 box corners,
+`planos/sX_Y.json` with Italian keys `oggetti`/`grafo`). It is a format translation only (box = min/max of the
+corners; keys renamed; label paths made relative to `Training/`), followed by the two laitalaj gist fixes
+(pinned revisions; they change graph links only: 13 nodes in s2_9, 2 in s4_46). The copy has 123 annotation
+and 123 planogram files (122 pairs; `s1_10` has no annotation, `s2_29` no planogram); the official release
+count could not be checked. The planograms are **original**, not rebuilt from GT: on 118/122 shelves the
+planogram label multiset equals the annotated one; 4 differ (`s1_28`, `s1_29`, `s2_26`, `s3_2`; see
+`outputs/sanity/gp180_consistency.json`, written by `scripts/sanity_check.py`). Boxes/labels verified visually
+on 3 shelves (`outputs/sanity/`). A5 stays valid because violations are injected into the planogram.
+
+Local (macOS) numpy is pinned to 1.26.4: ultralytics 8.3.40 requires numpy<2 on darwin; the same pin is used on Kaggle.
 
 ## Protocol
 * Splits are generated once by `make_splits.py` with seed 437 and hashed (`splits/*.sha256`, `splits/MANIFEST.json`);

@@ -73,9 +73,8 @@ def main():
 
     # open-set setting, as in A4: index of KNOWN products + threshold tuned on validation
     rec = recogniser(ctx, method, "known")
-    thr_f = Path(cfg["paths"]["thresholds"])
-    rec.threshold = json.loads(thr_f.read_text()).get(method) if thr_f.exists() else None
-    if rec.threshold is None:
+    rec.load_openset()                      # v1 cosine threshold or the E2 rule (configs: openset.rule)
+    if rec.threshold is None and rec.rule_thr is None:
         print("WARNING: no tuned threshold found - run `evaluate.py --task tune` first; known_rejected will be 0")
     use_det = not a.no_detector and Path(cfg["paths"]["detector_weights"]).exists()
 
@@ -93,7 +92,7 @@ def main():
         print(f"{n}: {len(fs)} failures")
 
     summ = summarise(fails)
-    summ.update({"method": method, "threshold": rec.threshold, "detector_used": use_det,
+    summ.update({"method": method, "threshold": rec.threshold, "rule": rec.rule, "rule_thresholds": rec.rule_thr, "detector_used": use_det,
                  "n_test_shelves": len(ctx.test)})
     (out / "failures.json").write_text(json.dumps([f.to_dict() for f in fails], indent=1))
     (out / "summary.json").write_text(json.dumps(summ, indent=2))

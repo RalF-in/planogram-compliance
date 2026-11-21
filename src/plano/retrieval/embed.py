@@ -27,7 +27,10 @@ class Embedder:
 
         self.torch = torch
         self.method = method
-        self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        if device is None:  # CUDA (Kaggle/Colab) > Apple MPS (local Mac) > CPU
+            mps = getattr(torch.backends, "mps", None)
+            device = "cuda" if torch.cuda.is_available() else ("mps" if mps and mps.is_available() else "cpu")
+        self.device = device
         self.size = size
         self.mean, self.std = _MEAN, _STD
         if method == "resnet50":
@@ -37,7 +40,7 @@ class Embedder:
             m.fc = torch.nn.Identity()
             self.model = m
         elif method == "dinov2":
-            self.model = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14")
+            self.model = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14", trust_repo=True, skip_validation=True)
         elif method == "clip":
             import open_clip
 

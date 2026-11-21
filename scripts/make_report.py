@@ -32,31 +32,47 @@ def g(d, *keys):
     return d
 
 
-def tables(R):
+def acc_rows(R):
     a1, a2, a3, a4, a5 = (R.get(k, {}) for k in ("a1", "a2", "a3", "a4", "a5"))
-    gpu = R.get("a6_Colab T4", {}); cpu = R.get("a6_Colab CPU", {})
-    out = []
-    # ---- acceptance table
-    rows = [
+    a6 = {k: v for k, v in R.items() if k.startswith("a6_")}
+    gpu = R.get("a6") or next((v for k, v in a6.items() if "CPU" not in k), {})
+    cpu = next((v for k, v in a6.items() if "CPU" in k), {})
+    fa = lambda d: f"{f(g(d, 'detection_pct'))} / {f(g(d, 'false_alarm_pct'))}"  # noqa: E731
+    return [
         ("A1", "SKU-110K mAP@0.5 ($\\geq$0.80)", f(g(a1, "A1_mAP50"), 3), ok(a1)),
         ("A2", "GP-180 recall@0.5 ($\\geq$85\\%)", f(g(a2, "A2_recall50_pct"), 1, True), ok(a2)),
         ("A3", "top-1 / top-5 ($\\geq$65 / 85\\%)",
          f"{f(g(a3, 'A3', g(a3, 'best') or '', 'top1'))} / {f(g(a3, 'A3', g(a3, 'best') or '', 'top5'))}", ok(a3)),
         ("A4", "unknown rejected ($\\geq$70\\%) / drop ($\\leq$5 pp)",
          f"{f(g(a4, 'unknown_rejected_pct'))} / {f(g(a4, 'drop_pp'))}", ok(a4)),
-        ("A5", "violations found / false alarms, GT boxes",
-         f"{f(g(a5, 'gt_boxes', 'detection_pct'))} / {f(g(a5, 'gt_boxes', 'false_alarm_pct'))}", ok(a5.get("gt_boxes"))),
-        ("A5", "\\quad same, detector boxes",
-         f"{f(g(a5, 'detector', 'detection_pct'))} / {f(g(a5, 'detector', 'false_alarm_pct'))}", ok(a5.get("detector"))),
+        ("A5", "violations found / false alarms, GT boxes", fa(a5.get("gt_boxes")), ok(a5.get("gt_boxes"))),
+        ("A5", "\\quad same, 48 shelves (no s1\\_29, s3\\_2)", fa(g(a5, "gt_boxes", "excl_s1_29_s3_2")),
+         ok(g(a5, "gt_boxes", "excl_s1_29_s3_2"))),
+        ("A5", "\\quad oracle: GT boxes + GT labels", fa(a5.get("gt_oracle")), ok(a5.get("gt_oracle"))),
+        ("A5", "\\quad detector boxes", fa(a5.get("detector")), ok(a5.get("detector"))),
         ("A6", "s/shelf T4 mean / p95 ($\\leq$5 s)",
          f"{f(g(gpu, 'shelf_latency', 'mean_s'), 2)} / {f(g(gpu, 'shelf_latency', 'p95_s'), 2)}", ok(gpu)),
         ("A6", "s/shelf CPU mean / p95",
          f"{f(g(cpu, 'shelf_latency', 'mean_s'), 2)} / {f(g(cpu, 'shelf_latency', 'p95_s'), 2)}", "--"),
         ("A6", "add-a-SKU, max s ($\\leq$30 s)", f(g(gpu, "add_sku_s_max"), 2), ok(gpu)),
     ]
-    out.append(r"\begin{table}[t]\centering\caption{Acceptance criteria on the GP-180 / SKU-110K \emph{test} splits.}"
-               r"\label{tab:acc}\small\begin{tabular}{@{}llrl@{}}\toprule Code & Criterion & Result & \\ \midrule")
-    out += [" & ".join(r) + r" \\" for r in rows]
+
+
+def tables(R, R1=None):
+    """R = current (v2) results; R1 = frozen v1 results (outputs/results_v1.json), shown side by side."""
+    a3 = R.get("a3", {})
+    out = []
+    v2 = acc_rows(R)
+    v1 = acc_rows(R1) if R1 else None
+    if v1:
+        out.append(r"\begin{table}[t]\centering\caption{Acceptance criteria on the GP-180 / SKU-110K \emph{test} "
+                   r"splits: v1 and v2 (gap-fix round; every v2 setting chosen on validation data).}"
+                   r"\label{tab:acc}\footnotesize\begin{tabular}{@{}llrrl@{}}\toprule Code & Criterion & v1 & v2 & \\ \midrule")
+        out += [f"{c} & {t} & {r1} & {r2} & {o2} \\\\" for (c, t, r1, _), (_, _, r2, o2) in zip(v1, v2)]
+    else:
+        out.append(r"\begin{table}[t]\centering\caption{Acceptance criteria on the GP-180 / SKU-110K \emph{test} splits.}"
+                   r"\label{tab:acc}\small\begin{tabular}{@{}llrl@{}}\toprule Code & Criterion & Result & \\ \midrule")
+        out += [" & ".join(r) + r" \\" for r in v2]
     out.append(r"\bottomrule\end{tabular}\end{table}")
     # ---- method comparison (A3, C5)
     names = {"sift": "SIFT+RANSAC (classical)", "orb": "ORB+RANSAC (classical)", "resnet50": "ResNet-50 (CNN)",
@@ -77,17 +93,26 @@ def tables(R):
     out.append(r"\bottomrule\end{tabular}\end{table}")
     # ---- error analysis (C7)
     c7 = R.get("C7", {})
-    out.append(r"\begin{table}[t]\centering\caption{Failures on test shelves by cause, with the proposed fix (C7).}"
-               r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrp{4.6cm}@{}}\toprule Cause & $n$ & Proposed fix \\ \midrule")
+    c71 = (R1 or {}).get("C7", {})
     from plano.errors import CAUSES, FIXES
+    if c71:
+        out.append(r"\begin{table}[t]\centering\caption{Failures on test shelves by cause (v1 and v2), with the proposed fix (C7).}"
+                   r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrrp{4.0cm}@{}}\toprule Cause & v1 & v2 & Proposed fix \\ \midrule")
+    else:
+        out.append(r"\begin{table}[t]\centering\caption{Failures on test shelves by cause, with the proposed fix (C7).}"
+                   r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrp{4.6cm}@{}}\toprule Cause & $n$ & Proposed fix \\ \midrule")
     for c in CAUSES:
-        out.append(f"{c.replace('_', ' ')} & {g(c7, 'counts', c) if c7 else '--'} & {FIXES[c].replace('%', r'\%')} \\\\")
+        fix = FIXES[c].replace("%", "\\%")  # (no backslash inside f-string expressions: Python < 3.12)
+        v2 = g(c7, 'counts', c) if c7 else '--'
+        cols = f"{g(c71, 'counts', c)} & {v2}" if c71 else f"{v2}"
+        out.append(f"{c.replace('_', ' ')} & {cols} & {fix} \\\\")
     out.append(r"\bottomrule\end{tabular}\end{table}")
     return "\n".join(out)
 
 
-def macros(R, cfg):
-    a3, a4 = R.get("a3", {}), R.get("a4", {})
+def macros(R, cfg, R1=None):
+    a3 = R.get("a3", {})
+    a4 = (R1 or R).get("a4", {})   # Method text describes the v1 cosine threshold; v2 rule is spelled out in Results
     best = g(a3, "best")
     m = {
         "bestMethod": best or "--",
@@ -109,9 +134,11 @@ def main():
     res = Path(cfg["paths"]["outputs"]) / "results.json"
     R = json.loads(res.read_text()) if res.exists() else {}
     if not R: print(f"WARNING: {res} not found - writing tables with '--' placeholders")
+    r1 = res.parent / "results_v1.json"
+    R1 = json.loads(r1.read_text()) if r1.exists() else None
     out = ROOT / "report"; out.mkdir(exist_ok=True)
-    (out / "tables.tex").write_text(tables(R))
-    (out / "results_macros.tex").write_text(macros(R, cfg))
+    (out / "tables.tex").write_text(tables(R, R1))
+    (out / "results_macros.tex").write_text(macros(R, cfg, R1))
     print(f"wrote {out/'tables.tex'} and {out/'results_macros.tex'} from {len(R)} result groups")
 
 

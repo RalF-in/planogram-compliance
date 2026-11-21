@@ -10,6 +10,7 @@ import numpy as np
 
 from .augment import augment
 from .retrieval.index import GalleryIndex, apply_threshold
+from .openset import RULES, accept, openset_features
 from .retrieval.local import LocalMatcher
 from .shelf import UNKNOWN, check_compliance
 
@@ -39,10 +40,10 @@ class Recogniser:
         self.method = method or r["method"]
         self.index_dir = Path(index_dir or cfg["paths"]["index_dir"])
         self.threshold = cfg["openset"]["threshold"]
-        thr_file = Path(cfg["paths"].get("thresholds", "artifacts/thresholds.json"))
-        if self.threshold is None and thr_file.exists():      # tuned on validation (C4)
-            import json
-            self.threshold = json.loads(thr_file.read_text()).get(self.method)
+        self.rule = cfg["openset"].get("rule", "cosine")      # E2: cosine (v1) | margin | inliers | cosine_or_inliers
+        self.rule_thr: dict | None = None
+        if self.threshold is None:
+            self.load_openset()                                 # tuned on validation (C4)
         lc = r["local"]
         mk_local = lambda k: LocalMatcher(k, lc["ratio"], lc["ransac_reproj"], lc["min_inliers"], lc["max_features"])  # noqa
         if self.method in LOCAL:
@@ -53,7 +54,17 @@ class Recogniser:
 
             self.embedder = Embedder(self.method, size=r["crop_size"])
             self.index = GalleryIndex(self.method)
-            self.local = mk_local("sift") if r["rerank"]["enabled"] else None
+            needs_inl = "inliers" in RULES.get(self.rule, ())
+            self.local = mk_local("sift") if (r["rerank"]["enabled"] or needs_inl) else None
+
+    def load_openset(self):
+        """Thresholds from thresholds.json: '<method>' = v1 cosine threshold, '<method>:<rule>' = E2 rule."""
+        import json
+        f = Path(self.cfg["paths"].get("thresholds", "artifacts/thresholds.json"))
+        d = json.loads(f.read_text()) if f.exists() else {}
+        self.threshold = d.get(self.method)
+        self.rule_thr = d.get(f"{self.method}:{self.rule}") if self.rule != "cosine" else None
+        return self
 
     # ---------------- indexing (F6)
     def _views(self, img, label):
@@ -108,9 +119,9 @@ class Recogniser:
     def topk(self, crops: list[np.ndarray], k: int | None = None) -> list[list[tuple[str, float]]]:
         k = k or self.cfg["retrieval"]["topk"]
         if self.method in LOCAL:
-            return [self.local.query(c, topk=k) for c in crops]
+            return self.local.query_many(crops, topk=k)
         res = self.index.search(self.embedder(crops), topk=max(k, self.cfg["retrieval"]["rerank"]["k"]))
-        if self.local is not None:                     # geometric re-ranking of near-identical variants
+        if self.local is not None and self.cfg["retrieval"]["rerank"]["enabled"]:   # geometric re-ranking of near-identical variants
             pos = {l: i for i, l in enumerate(self.local.labels)}
             for n, (c, r) in enumerate(zip(crops, res)):
                 cand = [pos[l] for l, _ in r if l in pos]
@@ -124,6 +135,12 @@ class Recogniser:
         if self.method in LOCAL:
             thr = self.threshold if self.threshold is not None else self.local.min_inliers
             labels = [UNKNOWN if (not r or r[0][1] < thr) else r[0][0] for r in res]
+        elif self.rule != "cosine":
+            if self.rule_thr is None:
+                labels = apply_threshold(res, None)
+            else:
+                ok = accept(self.rule, self.rule_thr, openset_features(self, crops, res))
+                labels = [r[0][0] if (r and a) else UNKNOWN for r, a in zip(res, ok)]
         else:
             labels = apply_threshold(res, self.threshold)
         return labels, res

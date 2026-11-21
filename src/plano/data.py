@@ -49,9 +49,13 @@ def read_gp180_annotation(csv_path: Path, grozi_root: Path) -> ShelfAnnotation:
                 continue
             labels.append(label_from_path(row[0]))
             boxes.append([float(v) for v in row[1:]])
+    img_dir = Path(grozi_root) / "Testing" / f"store{store}" / "images"
+    image_path = img_dir / f"store{store}_{img}.jpg"
+    if not image_path.exists() and (img_dir / f"{img}.jpg").exists():
+        image_path = img_dir / f"{img}.jpg"  # Drive copy of Grocery Products names shelves '<Y>.jpg'
     return ShelfAnnotation(
         name=csv_path.stem,
-        image_path=Path(grozi_root) / "Testing" / f"store{store}" / "images" / f"store{store}_{img}.jpg",
+        image_path=image_path,
         boxes=np.asarray(boxes, dtype=np.float32).reshape(-1, 4),
         labels=labels,
     )
@@ -129,6 +133,11 @@ def list_gallery(grozi_root: Path) -> dict[str, Path]:
     root = Path(grozi_root) / "Training"
     out = {}
     for p in sorted(root.rglob("*")):
+        rel = p.relative_to(root)
+        if rel.parts and rel.parts[0] == "Background":
+            continue  # 71 shelf / price-tag photos, not product studio images (dataset README)
+        if any(part.lower() in ("original", "originals") for part in rel.parts[:-1]):
+            continue  # duplicate high-res copies of existing products in some copies (not in TrainingFiles.txt)
         if p.suffix.lower() in {".jpg", ".jpeg", ".png"}:
             out[label_from_path(str(p.relative_to(root)))] = p
     return out

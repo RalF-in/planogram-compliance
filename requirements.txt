@@ -4,7 +4,8 @@ torchvision==0.20.1
 ultralytics==8.3.40
 open_clip_torch==2.29.0
 opencv-contrib-python-headless==4.10.0.84
-numpy==2.0.2
+# numpy 1.26.4: ultralytics 8.3.40 requires numpy<2 on macOS; same pin on Kaggle for one environment
+numpy==1.26.4
 scipy==1.13.1
 pyyaml==6.0.2
 tqdm==4.67.1
