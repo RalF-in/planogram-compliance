@@ -17,9 +17,12 @@ Version~1 (v1) is the pipeline as fixed before testing. Version~2 (v2)
 changes only inference settings and the open-set rule, chosen again on
 validation data after a diagnosis of the v1 gaps
 (Section~\ref{sec:discussion}); both are reported so that no test-set
-tuning is hidden.
+tuning is hidden. Table~\ref{tab:valchoices} lists every setting changed for v2 together with the
+validation evidence for it; no value was changed after a v2 test number had been seen.
+Fig.~\ref{fig:demo} shows the output of the final pipeline on one test shelf.
 
 \input{tables}
+\input{val_choices}
 
 \subsection{Acceptance criteria}
 Table~\ref{tab:acc} summarises the criteria. In v1, A3 and A6
@@ -52,10 +55,19 @@ perspective, glare) together with geometric re-ranking raises top-1 by
 \subsection{Error analysis (C7)}
 We assigned every test failure to one of seven causes and show 16
 examples in Fig.~\ref{fig:fail}. False detections dominate (2,367
-boxes on the test shelves), followed by recognition confusions between
+boxes on the test shelves in v1, 1,441 in v2), followed by recognition confusions between
 variants of the same product line and unknown products accepted as
 known. Table~\ref{tab:err} lists the count and one proposed fix per
-cause.
+cause. The v2 settings reduce missed detections from 148 to 57 and same-category confusions from
+85 to 47, while known products rejected as unknown rise from 58 to 95, which is the price of the
+stricter open-set rule (A4). Part of the remaining false detections are boxes on products that are not in
+the gallery: GP-180 annotates only gallery products, so these are not
+necessarily detector errors (Section~\ref{sec:lim}).
+
+\begin{figure}[!t]\centering
+\IfFileExists{../outputs/failures/montage.jpg}{\includegraphics[height=0.62\textheight,keepaspectratio]{../outputs/failures/montage.jpg}}{\fbox{\parbox{0.9\columnwidth}{\centering montage.jpg not yet generated}}}
+\caption{Failure cases on GP-180 test shelves, grouped by cause (C7).}\label{fig:fail}
+\end{figure}
 
 \section{Discussion}
 \label{sec:discussion}
@@ -82,9 +94,12 @@ validation) at the allowed accuracy drop. Unknown products in GP-180 are
 often variants of known ones, so their nearest gallery image is very
 similar. In v2 we compared the top-1 score, the margin to the
 second-ranked product, the number of SIFT RANSAC inliers, and a
-combination, all on validation data; the selected rule (reject if the top-1 cosine similarity is below 0.576
+combination, all on validation data (Table~\ref{tab:valchoices}); the selected rule (reject if the top-1 cosine similarity is below 0.576
 or fewer than 21 SIFT inliers support the top-1 match) rejects 59.9\%
-of unknowns at a 7.4 point drop.
+of unknowns at a 7.4-point drop. On validation the same rule rejected 50.0\% at a 4.6-point drop;
+with only 56 unknown and 174 known validation crops the constraint is estimated with a few crops of
+margin, which explains why it did not transfer exactly to test. We kept the rule rather than re-tune on
+test, so A4 stays a gap: rejection more than doubled, but neither target is met.
 
 \textbf{Compliance (A5).} Injected violations are found at a high rate
 (90.6\% with ground-truth boxes), but 37.2\% of unchanged slots are
@@ -103,5 +118,6 @@ new SKU takes 0.27~s because only one image is embedded and appended to
 the index. The v2 pipeline takes 4.76~s per shelf on the T4 (p95
 7.19~s), slower because of more boxes and the per-crop inlier check. On the
 Apple M4 CPU the same pipeline takes 1.96~s (p95 2.79~s). It is faster
-than the T4 machine probably because SIFT re-ranking and the inlier check
-run on the CPU, and the M4 cores are faster than the Kaggle host's Xeon.
+than the T4 machine, most likely because SIFT re-ranking and the inlier check
+run on the CPU in both set-ups and the M4 cores are faster than the Kaggle
+host's 2.0~GHz Xeon; the GPU only speeds up detection and embedding.

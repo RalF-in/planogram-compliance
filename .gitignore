@@ -12,4 +12,5 @@ build/
 
 # compiled report (embeds dataset images; shared via Drive, not git)
 report/*.pdf
+report/*.jpg
 report/*.log

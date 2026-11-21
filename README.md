@@ -15,6 +15,7 @@ annotated image + JSON/CSV compliance report (F7). New products are added with o
 | Evaluate (all numbers) | `python scripts/evaluate.py --task all` |
 | Error analysis (C7) | `python scripts/error_analysis.py` |
 | Report tables (C12) | `python scripts/make_report.py` → `report/` |
+| Report PDF (C12) | `cd report && pdflatex main.tex` (twice). Figures are not in git (C14): `outputs/failures/montage.jpg` comes from `scripts/error_analysis.py`; `report/fig_demo_s1_14.jpg` is the demo's annotated output for test shelf s1_14. The final PDF and figures are in the team Drive folder. |
 | Demo | `python scripts/demo.py --image <shelf.jpg> --planogram <sX_Y.json>` or `--gradio` |
 | Unit tests | `python -m pytest -q tests` |
 

@@ -3,12 +3,13 @@
 % Search for \todo{ to find what the team still has to write after the experiments.
 \documentclass[conference]{IEEEtran}
 \usepackage{graphicx,booktabs,amsmath,url,xcolor}
+\usepackage{placeins,array}
 \newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \input{results_macros}
 
 \begin{document}
 \title{Retail Shelf Planogram Compliance with\\Open-Set SKU Recognition from a Single Studio Image}
-\author{\IEEEauthorblockN{\todo{Member 1, ID}, \todo{Member 2, ID}, \todo{Member 3, ID}}
+\author{\IEEEauthorblockN{Roshaed Al Fardin (ID: 0242310005101353)}
 \IEEEauthorblockA{Department of CSE, Daffodil International University\\CSE437 Computer Vision -- Project 5}}
 \maketitle
 
@@ -110,7 +111,9 @@ known; we report the fraction detected and the false-alarm rate on unchanged slo
 \textbf{Detection (F1).} A single-class YOLOv8s is fine-tuned on SKU-110K at 1024\,px for 12
 epochs. At test time the shelf is processed in 1024\,px tiles with 20\% overlap; tile detections are
 merged with non-maximum suppression (IoU 0.5), which recovers small facings that a single
-down-scaled pass misses.
+down-scaled pass misses. In v2, tiling was switched off and the deployment confidence set to 0.05,
+both chosen on validation data (Table~\ref{tab:valchoices}): the tiles showed products two to three
+times larger than the 1024\,px whole-image training resolution and produced split boxes.
 \textbf{Gallery and augmentation.} Each product has exactly one studio image. To bridge the
 studio-to-shelf gap we add six synthetic views per product (Gaussian blur, HSV colour jitter, random
 perspective warp, specular glare), seeded per product so the index is reproducible. No classifier
@@ -122,7 +125,12 @@ searched by cosine k-NN; a product's score is its best match over its views.
 \textbf{Open set and re-ranking (F3).} A crop is labelled \emph{unknown} when its top-1 similarity
 is below a threshold $\tau$. $\tau$ is chosen on validation to maximise unknown rejection subject to
 known-product top-1 dropping by at most 5 points (selected $\tau=\threshold$). Optionally the top-5
-candidates are re-ranked by SIFT+RANSAC inlier count to separate near-identical variants.
+candidates are re-ranked by SIFT+RANSAC inlier count to separate near-identical variants. The v2 pipeline uses CLIP retrieval with this re-ranking and a
+two-part open-set rule: a crop is \emph{unknown} if its top-1 cosine similarity is below
+$t_{\cos}=0.576$ \emph{or} fewer than $t_{\text{inl}}=21$ SIFT RANSAC inliers support the top-1
+match. The inlier test rejects unknown products that are close variants of a known one, which a
+similarity threshold alone cannot separate. Both thresholds were chosen jointly by grid search on
+the validation shelves under the same 5-point constraint.
 \textbf{Shelf structure (F4).} The median slope between horizontally adjacent boxes estimates the
 camera tilt, which is removed from box centres before grouping boxes into rows (centres closer than
 half the median box height). Each detected row is aligned with each planogram row by
@@ -131,22 +139,27 @@ aligns as two substitutions rather than gap--match--gap), and rows are paired by
 algorithm on alignment scores, so missing or extra rows do not break the matching. Each planogram
 slot becomes \emph{correct}, \emph{misplaced}, \emph{unknown} or \emph{missing}; unaligned detections
 are \emph{extra}; compliance is the fraction of correct slots.
-\textbf{Output (F7).} An annotated image (colour per status) and JSON/CSV reports.
-
-\input{results_discussion}
-\begin{figure}[t]\centering
-\IfFileExists{../outputs/failures/montage.jpg}{\includegraphics[width=\columnwidth]{../outputs/failures/montage.jpg}}{\fbox{\parbox{0.9\columnwidth}{\centering montage.jpg not yet generated}}}
-\caption{Failure cases on GP-180 test shelves, grouped by cause (C7).}\label{fig:fail}
+\textbf{Output (F7).} An annotated image (colour per status, Fig.~\ref{fig:demo}) and JSON/CSV reports.
+\begin{figure}[!t]\centering
+\IfFileExists{fig_demo_s1_14.jpg}{\includegraphics[width=\columnwidth]{fig_demo_s1_14.jpg}}{\fbox{\parbox{0.9\columnwidth}{\centering fig\_demo\_s1\_14.jpg not yet generated}}}
+\caption{Output of the v2 pipeline (F7) on test shelf s1\_14 with its planogram: detected boxes
+coloured by slot status (correct, misplaced, unknown, extra), with the summary in the header line:
+72.4\% compliance; 21 correct, 3 misplaced, 3 missing, 2 unknown and 15 extra detections. The same
+result is written as JSON and CSV.}\label{fig:demo}
 \end{figure}
 
+\input{results_discussion}
+
+
+\FloatBarrier
 \section{Ethics and licences}
 All datasets are public and used under their research or non-commercial licences; images are not
 redistributed in the repository, only small illustrative crops appear in this report. The shelf
-images contain no people. A deployed system could be used to penalise store staff for
+images show no shoppers or staff; the only people visible are printed on product packaging. A deployed system could be used to penalise store staff for
 non-compliance; we position it as an aid to auditors, and its known error rates
 (Table~\ref{tab:acc}) should be shown to anyone acting on its reports.
 
-\section{Limitations}
+\section{Limitations}\label{sec:lim}
 One studio image per product limits robustness to new package designs and strong glare; a single
 global threshold (in v2, one cosine and one inlier threshold) trades unknown rejection against known
 accuracy for all categories at once, and the v2 thresholds chosen on validation cost 7.4 points of
@@ -156,8 +169,9 @@ stores, so results may not transfer to other store layouts. GP-180 labels only g
 detector precision on these shelves is underestimated. The GP-180 annotations come from the copy
 bundled with Grocery Products, not from the official release. The detector saw only 3{,}000
 training images, of which 364 (12.1\%; 66 of 588 validation images, 11.2\%) were skipped as corrupt
-JPEGs that could not be repaired on Kaggle's read-only input, and it was not retrained in v2. The v1 A6 time was measured before the gallery fix; v2 was
-re-timed on the T4 only, not on the CPU.
+JPEGs that could not be repaired on Kaggle's read-only input, and it was not retrained in v2. The v1 A6 time was measured before the gallery fix. The v2 CPU time was measured on an Apple M4
+laptop, not on the Kaggle CPU used for v1, so the two CPU numbers are not directly comparable. The
+v2 T4 95th-percentile time (7.19\,s) exceeds 5\,s on the densest shelves although the mean meets A6.
 
 \section{Conclusion}
 We built a planogram-compliance pipeline that recognises products from a single studio image and
@@ -176,14 +190,16 @@ promising next steps.
 \appendices
 \section{AI-usage log (C13)}
 \footnotesize
-\begin{tabular}{@{}p{1.2cm}p{2.2cm}p{2.2cm}p{1.6cm}@{}}\toprule
-Date & Delegated & Failed / changed & Verified by team \\ \midrule
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{1.9cm}@{}}\toprule
+Date & Delegated & Failed / changed & Verified by author \\ \midrule
 19 Nov & Breakdown, schedule, full code scaffold, unit tests, Colab runbook (Claude). &
-Alignment scores flagged one of two swapped slots; Python \texttt{hash()} seeds not reproducible; data hosts unreachable from the agent. Fixed. & \todo{} \\
+Alignment scores flagged one of two swapped slots; Python \texttt{hash()} seeds not reproducible; data hosts unreachable from the agent. Fixed. & Read the scaffold code; ran the unit tests (pass); confirmed the swap and seed fixes. \\
 20 Nov & Error-analysis module, report generator, IEEE draft (Claude). &
-Tested on synthetic data only at the time. & \todo{} \\
+Tested on synthetic data only at the time. & Read the error-analysis and report code; checked the generated tables against the results file. \\
 20--21 Nov & Kaggle set-up, GP-180 conversion, fast SIFT/ORB matcher, all evaluations, gallery fix, results text (Claude Code, Claude). &
-Kaggle v1 failed (callback, compile time); macOS fork crash; overwritten results file; 2{,}144 duplicate gallery images found and fixed. & \todo{} \\
+Kaggle v1 failed (callback, compile time); macOS fork crash; overwritten results file; 2{,}144 duplicate gallery images found and fixed. & Checked the GP-180 conversion, split hashes and the duplicate-gallery fix; read the matcher code. \\
+21 Nov & v1 review and gap diagnosis, gap-fix plan E1--E4, validation-choices table, report edits for v2 (Claude); E1--E4 runs, latency, PDF build (Claude Code). &
+v2 open-set rule met the 5-point limit on validation but not on test (7.4 pp); kept, reported as a gap. & Cross-checked every reported number against the v1 and v2 results files; read the report. \\
 \bottomrule\end{tabular}
 
 \begin{thebibliography}{99}

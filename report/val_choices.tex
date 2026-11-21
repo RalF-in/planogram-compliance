@@ -1,0 +1,19 @@
+% Validation choices for v2 (C4/C8 evidence). All numbers: outputs/results.json "select_v2" (validation only).
+\begin{table*}[t]
+\centering
+\caption{Every setting changed between v1 and v2, the validation data it was chosen on, and the
+validation evidence (\texttt{select\_v2} in \texttt{results.json}). The test splits were run once afterwards.}
+\label{tab:valchoices}
+\footnotesize
+\begin{tabular}{@{}lllp{7.6cm}@{}}
+\toprule
+Setting & v1 & v2 (chosen) & Validation evidence \\
+\midrule
+AP confidence cut-off (A1 only) & 0.25 & 0.001 & Standard AP practice; a 0.25 cut-off truncates the precision--recall curve. \\
+Tiling & 1024\,px tiles & off & 300 seeded SKU-110K val images, AP@0.5: off 0.918, tile 2048 0.894, tile 1024 0.763. \\
+Pipeline detector confidence & 0.25 & 0.05 & \texttt{gp180\_val} (20 shelves), max.\ recall s.t.\ false detections/shelf $\le$ v1: recall 77.8\,\% $\rightarrow$ 93.9\,\%, false detections/shelf 54.0 $\rightarrow$ 29.8. \\
+Recogniser & DINOv2 & CLIP + SIFT re-rank & \texttt{gp180\_val} crops (230), top-1: DINOv2 74.3, DINOv2+re-rank 77.4, CLIP 77.0, CLIP+re-rank \textbf{79.1}. \\
+Open-set rule & cosine $<0.696$ & cosine $<0.576$ \textbf{or} inliers $<21$ & \texttt{gp180\_val} (174 known, 56 unknown crops), max.\ rejection s.t.\ drop $\le 5$ pp: cosine 33.9\,\% (3.4 pp), margin 26.8\,\% (3.4 pp), inliers 46.4\,\% (4.6 pp), cosine or inliers \textbf{50.0\,\%} (4.6 pp). \\
+\bottomrule
+\end{tabular}
+\end{table*}
