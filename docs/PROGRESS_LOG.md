@@ -138,6 +138,30 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
   Gap analysis: since the oracle passes, every remaining false alarm comes from recognition (CLIP top-1 ≈ 78% on known crops + open-set rejections of correct products) and, with the detector, from extra/missing boxes. A5 ≤ 10% needs recognition top-1 well above 90% on shelf crops.
   *C7 v2 (detector, 50 shelves):* 1,710 failures (v1 2,777): false detection 1,441 (v1 2,367), missed detection 57 (v1 148), unknown accepted 69 (v1 118), known rejected 95 (v1 58), same-category 47 (v1 85), other-category 1, alignment 0; 16 examples in `outputs/failures/` (v1 kept in `outputs/failures_v1/`).
 
+- **2026-11-21 (run 4, stage: E1 — Kaggle v3, Tesla T4, no training, 1.04 GPU-h):** all steps OK; all split hashes (GP-180, gallery, SKU-110K) equal the committed MANIFEST.
+  *E1.2 (SKU-110K val, seeded 300 images, conf_eval 0.001):* AP@0.5 tiling off **0.918**, tile 1024 0.763, tile 2048 0.894 → `detector.eval.tiling: off` (committed to configs).
+  *A1 (test, 500 imgs, once):* mAP@0.5 **0.930 — PASS** (v1 0.744). The v1 gap came from the evaluation path (conf 0.25 truncating the PR curve + native-resolution tiles the model never saw in training), not from the detector.
+  *A2 (test, pipeline detector conf 0.05, no tiling):* recall@0.5 **91.5% — PASS** (600/656; v1 77.6%).
+  *A6 (T4, v2 pipeline: CLIP + SIFT re-rank + inlier open-set check):* **4.76 s/shelf** mean (p95 7.19, 100 runs), add-SKU max 0.23 s → **PASS** (v1 3.62 s). Slower than v1 because conf 0.05 yields more boxes and every crop gets a SIFT inlier check. CPU A6 not re-run for v2 (v1 CPU 18.3 s, in `results_v1.json`).
+  **GPU-hour tally: v1 0.42 + v2 2.62 + v3 1.04 = 4.08 h** (v3 inference allowance ≤ 1.5 h per the gap-fix brief).
+
+- **2026-11-21 (run 4, stage: FINAL v2 — gap-fix round complete):** results merged into `outputs/results.json` (v2; `select_v2` holds every val selection), v1 frozen in `outputs/results_v1.json`; report tables show v1 | v2 side by side; a "Gap-fix round (v2)" paragraph was added to the Results section of `report/main.tex` (team text kept unchanged).
+
+  | Criterion | v1 | v2 | Pass/gap (v2) | Chosen on (val) | Ran on |
+  |---|---|---|---|---|---|
+  | A1 mAP@0.5 ≥ 0.80 | 0.744 | **0.930** | **pass** | SKU-110K val (300 imgs): eval tiling off, conf 0.001 | Kaggle T4 (v3) |
+  | A2 recall@0.5 ≥ 85% | 77.6% | **91.5%** | **pass** | gp180_val: conf 0.05, tiling off | Kaggle T4 (v3) |
+  | A3 top-1 / top-5 ≥ 65 / 85 | 79.7 / 88.9 (SIFT) | unchanged (not re-run) | **pass** | — | Mac M4 |
+  | A4 rejected ≥ 70% / drop ≤ 5 pp | 31.4 / 2.7 | 59.9 / 7.4 | gap | gp180_val: CLIP+SIFT re-rank, cos < 0.576 OR inliers < 21 | Mac M4 |
+  | A5 GT boxes, 50 shelves (48) | 90.6 / 37.2 | 92.5 / 34.4 (92.6 / 30.2) | gap | gp180_val (recogniser + rule) | Mac M4 |
+  | A5 oracle GT boxes + labels, 50 (48) | — | 95.1 / 7.5 (95.5 / 3.9) | **pass** | — (diagnostic) | Mac M4 |
+  | A5 detector boxes, 50 (48) | 86.5 / 59.4 | 85.2 / 43.8 (84.8 / 41.2) | gap | gp180_val (detector + recogniser + rule) | Mac M4 (Kaggle `best.pt`) |
+  | A6 s/shelf T4 ≤ 5, add-SKU ≤ 30 s | 3.62 (p95 7.18), 0.27 s | 4.76 (p95 7.19), 0.23 s | **pass** | — | Kaggle T4 (v3) |
+  | A6 CPU s/shelf | 18.29 | not re-run | — | — | Kaggle CPU (v1) |
+  | C7 failures (detector) | 2,777 | 1,710 | done (16 examples) | — | Mac M4 |
+
+  GPU-hours: 0.42 + 2.62 + 1.04 = **4.08 h** (v3 = inference only, ≤ 1.5 h allowed by the gap-fix brief). Remaining gaps: A4 (val→test variance of the inlier threshold) and A5 (recognition errors; the oracle shows alignment meets the target).
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)

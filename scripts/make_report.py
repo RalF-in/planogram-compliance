@@ -93,18 +93,26 @@ def tables(R, R1=None):
     out.append(r"\bottomrule\end{tabular}\end{table}")
     # ---- error analysis (C7)
     c7 = R.get("C7", {})
-    out.append(r"\begin{table}[t]\centering\caption{Failures on test shelves by cause, with the proposed fix (C7).}"
-               r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrp{4.6cm}@{}}\toprule Cause & $n$ & Proposed fix \\ \midrule")
+    c71 = (R1 or {}).get("C7", {})
     from plano.errors import CAUSES, FIXES
+    if c71:
+        out.append(r"\begin{table}[t]\centering\caption{Failures on test shelves by cause (v1 and v2), with the proposed fix (C7).}"
+                   r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrrp{4.0cm}@{}}\toprule Cause & v1 & v2 & Proposed fix \\ \midrule")
+    else:
+        out.append(r"\begin{table}[t]\centering\caption{Failures on test shelves by cause, with the proposed fix (C7).}"
+                   r"\label{tab:err}\footnotesize\begin{tabular}{@{}lrp{4.6cm}@{}}\toprule Cause & $n$ & Proposed fix \\ \midrule")
     for c in CAUSES:
         fix = FIXES[c].replace("%", "\\%")  # (no backslash inside f-string expressions: Python < 3.12)
-        out.append(f"{c.replace('_', ' ')} & {g(c7, 'counts', c) if c7 else '--'} & {fix} \\\\")
+        v2 = g(c7, 'counts', c) if c7 else '--'
+        cols = f"{g(c71, 'counts', c)} & {v2}" if c71 else f"{v2}"
+        out.append(f"{c.replace('_', ' ')} & {cols} & {fix} \\\\")
     out.append(r"\bottomrule\end{tabular}\end{table}")
     return "\n".join(out)
 
 
-def macros(R, cfg):
-    a3, a4 = R.get("a3", {}), R.get("a4", {})
+def macros(R, cfg, R1=None):
+    a3 = R.get("a3", {})
+    a4 = (R1 or R).get("a4", {})   # Method text describes the v1 cosine threshold; v2 rule is spelled out in Results
     best = g(a3, "best")
     m = {
         "bestMethod": best or "--",
@@ -130,7 +138,7 @@ def main():
     R1 = json.loads(r1.read_text()) if r1.exists() else None
     out = ROOT / "report"; out.mkdir(exist_ok=True)
     (out / "tables.tex").write_text(tables(R, R1))
-    (out / "results_macros.tex").write_text(macros(R, cfg))
+    (out / "results_macros.tex").write_text(macros(R, cfg, R1))
     print(f"wrote {out/'tables.tex'} and {out/'results_macros.tex'} from {len(R)} result groups")
 
 

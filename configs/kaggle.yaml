@@ -36,7 +36,7 @@ detector:
     overlap: 0.2
   eval:                          # A1 only (E1): AP needs the full PR curve; tiling chosen on SKU-110K val
     conf: 0.001
-    tiling: {enabled: true, tile: 1024, overlap: 0.2}   # placeholder until the val sweep (E1.2)
+    tiling: {enabled: false, tile: 1024, overlap: 0.2}  # E1.2, SKU-110K val 300 imgs AP50: off 0.918, tile1024 0.763, tile2048 0.894
 
 retrieval:
   method: clip                   # E4, chosen on gp180_val top-1 (v1: dinov2); sift | orb | resnet50 | dinov2 | clip

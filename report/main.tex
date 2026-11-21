@@ -174,6 +174,26 @@ when the match margin is large.
 7.18\,s, driven by shelves with many detections) and 18.3\,s on the CPU. Adding a SKU takes at most
 0.27\,s, far below 30\,s.
 
+\textbf{Gap-fix round (v2).} After the review we fixed the evaluation path and the open-set rule,
+choosing every new setting on validation data only (SKU-110K val, GP-180 val) and running the test
+splits once (v1 and v2 side by side in Table~\ref{tab:acc}). \emph{A1:} scoring at confidence 0.001
+without tiling (tiling chosen on 300 SKU-110K val images: AP 0.918 off vs.\ 0.763 with 1024\,px tiles)
+gives 0.930 mAP@0.5 on test (pass; v1 0.744), so the v1 gap came from the evaluation path, not
+the detector. \emph{A2:} on GP-180 val, tiling never added recall and only split boxes; with tiling
+off and confidence 0.05 (maximum recall at no more false detections than v1) recall is 91.5\% on
+test (pass; v1 77.6\%). \emph{Recogniser:} CLIP with SIFT re-ranking had the best val top-1 (79.1\%
+vs.\ 77.4\% for DINOv2 with re-ranking) and replaces DINOv2 in the pipeline. \emph{A4:} rejecting a
+crop when its cosine similarity is below 0.576 \emph{or} it has fewer than 21 SIFT inliers with the
+top-1 gallery image rejected 50.0\% of val unknowns at a 4.6-point drop (cosine alone: 33.9\%, margin:
+26.8\%); on test it rejects 59.9\% but costs 7.4 points (gap on both). \emph{A5:} with ground-truth
+boxes \emph{and} labels (perfect recognition) the alignment stage finds 95.1\% of violations with
+7.5\% false alarms on all 50 shelves and 3.9\% on the 48 without s1\_29 and s3\_2, whose planograms
+differ from the shelf; so the remaining false alarms come from recognition: 34.4\% with v2
+recognition on ground-truth boxes (30.2\% on 48 shelves) and 43.8\% with detected boxes (v1 37.2\%
+and 59.4\%). \emph{A6:} the v2 pipeline takes 4.76\,s per shelf on the T4 (p95 7.19\,s; pass), slower
+than v1 because of more boxes and the per-crop inlier check. In C7, false detections fall from
+2{,}367 to 1{,}441 and missed detections from 148 to 57.
+
 \section{Ablations}
 Table~\ref{tab:abl} removes the two components we added to bridge the domain gap: gallery
 augmentation and geometric re-ranking (C6). Both help, and their gains add up: together they
