@@ -162,6 +162,8 @@ nothing has been run on Colab yet. Critical path = 👤 Colab cells 1–8 today.
 
   GPU-hours: 0.42 + 2.62 + 1.04 = **4.08 h** (v3 = inference only, ≤ 1.5 h allowed by the gap-fix brief). Remaining gaps: A4 (val→test variance of the inlier threshold) and A5 (recognition errors; the oracle shows alignment meets the target).
 
+- **21 Nov — team Results/Discussion text in the report.** `report/results_discussion.tex` and `docs/VIVA_RUNBOOK.md` copied from MyDrive/CSE437. In `main.tex`, the Results, Ablations and Error-analysis sections were replaced by `\input{results_discussion}`; the failure figure (`fig:fail`) stays in `main.tex`. The team's hard-coded acceptance, A3 and ablation tables were replaced by the generated ones (`tab:acc`, `tab:a3`, `tab:abl`, `tab:err`), and the references were renamed to match (`tab:acceptance`→`tab:acc`, `tab:ablation`→`tab:abl`, `tab:errors`→`tab:err`, `fig:failures`→`fig:fail`). The ablation rows come from results.json `ablations` (68.4 and 68.3). The v2 "--" were filled from the v2 test results in outputs/results.json. "About 6%" skipped images was corrected to the measured 12% (364/3,000).
+
 ## Links
 - Drive folder: https://drive.google.com/drive/folders/1Qe_ixBv0PfCJHd8HGSNxmGmDAxJJqphL
 - Colab runbook / code zip: see Drive folder (re-uploaded 20 Nov; links below updated each run)
