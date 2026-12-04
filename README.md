@@ -4,6 +4,10 @@ Shelf image + planogram → detect every facing (F1) → identify it against a o
 gallery or call it `unknown` (F2, F3) → group into rows and align with the planogram (F4) →
 annotated image + JSON/CSV compliance report (F7). New products are added with one command (F6).
 
+**Built with:** Python, PyTorch, Ultralytics YOLOv8 (detector fine-tuned on SKU-110K), DINOv2 and CLIP via open_clip (retrieval), OpenCV (SIFT/ORB baselines), SciPy (Hungarian matching), Gradio (demo), pytest, LaTeX (IEEE report). Trained and evaluated on Kaggle and Colab T4 GPUs.
+
+**Results on held-out test data:** detection 0.930 mAP@0.5 (up from 0.744), best retrieval 79.7% top-1 on GP-180 test shelves, unknown-product rejection 59.9% (up from 31.4%). The code was written with Claude and Claude Code; [docs/AI_USAGE_LOG.md](docs/AI_USAGE_LOG.md) records what was delegated and what I checked.
+
 ## One command each (C10)
 | Step | Command |
 |---|---|
